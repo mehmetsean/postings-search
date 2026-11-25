@@ -95,6 +95,11 @@ label {
   margin-top: var(--space-1);
 }
 
+.search-row button {
+  flex: none;
+  white-space: nowrap;
+}
+
 .layout {
   display: grid;
   gap: var(--space-4);
