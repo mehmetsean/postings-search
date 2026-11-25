@@ -7,7 +7,7 @@ const uid = "abc123DEF456abc123DEF456abcd";
 
 describe("mapEvent", () => {
   it("turns a completed checkout into an on switch for the client reference id", () => {
-    expect(mapEvent(buildEvent("checkout.session.completed", uid, "evt_t1"))).toEqual({
+    expect(mapEvent(buildEvent("checkout.session.completed", uid, "evt_t1", 1790000000))).toEqual({
       kind: "set",
       eventId: "evt_t1",
       type: "checkout.session.completed",
@@ -18,7 +18,7 @@ describe("mapEvent", () => {
   });
 
   it("turns a deleted subscription into an off switch for the metadata uid", () => {
-    expect(mapEvent(buildEvent("customer.subscription.deleted", uid, "evt_t2"))).toEqual({
+    expect(mapEvent(buildEvent("customer.subscription.deleted", uid, "evt_t2", 1790000100))).toEqual({
       kind: "set",
       eventId: "evt_t2",
       type: "customer.subscription.deleted",

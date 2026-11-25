@@ -43,9 +43,27 @@ describe("verifyWebhook", () => {
     expect(verifyWebhook(body, header(seconds - 300), secret, now).ok).toBe(true);
   });
 
+  it("rounds the clock down to whole seconds on the old side: 300.999 seconds is accepted, 301 is not", () => {
+    expect(verifyWebhook(body, header(seconds), secret, now + 300999).ok).toBe(true);
+    expect(verifyWebhook(body, header(seconds), secret, now + 301000)).toEqual({ ok: false, reason: "too old" });
+  });
+
   it("rejects a stamp more than 300 seconds in the future and accepts exactly 300", () => {
     expect(verifyWebhook(body, header(seconds + 301), secret, now)).toEqual({ ok: false, reason: "in the future" });
     expect(verifyWebhook(body, header(seconds + 300), secret, now).ok).toBe(true);
+  });
+
+  it("accepts a stamp 300 seconds ahead of the clock and rejects 300.001 seconds ahead", () => {
+    expect(verifyWebhook(body, header(seconds), secret, now - 300000).ok).toBe(true);
+    expect(verifyWebhook(body, header(seconds), secret, now - 300001)).toEqual({ ok: false, reason: "in the future" });
+  });
+
+  it("rejects a signed header with a second t entry put in front of it", () => {
+    const far = header(seconds + 3600);
+    expect(verifyWebhook(body, far, secret, now)).toEqual({ ok: false, reason: "in the future" });
+    expect(verifyWebhook(body, `t=${seconds},${far}`, secret, now)).toEqual({ ok: false, reason: "bad signature" });
+    expect(verifyWebhook(body, `t,${header(seconds)}`, secret, now)).toEqual({ ok: false, reason: "bad signature" });
+    expect(verifyWebhook(body, header(seconds).replace(`t=${seconds}`, `t=${seconds}x`), secret, now)).toEqual({ ok: false, reason: "bad signature" });
   });
 
   it("rejects a valid signature over a body that is not JSON", () => {

@@ -24,8 +24,10 @@ function readOrigin(raw: string | undefined): string {
   return text;
 }
 
+export const stripeWaitMs = 5000;
+
 export function stripeClientOptions(config: BillingConfig) {
-  return { host: "127.0.0.1", port: config.stripePort, protocol: "http", timeout: 5000, maxNetworkRetries: 0 } as const;
+  return { host: "127.0.0.1", port: config.stripePort, protocol: "http", timeout: stripeWaitMs, maxNetworkRetries: 0 } as const;
 }
 
 export function readBillingConfig(raw: Raw): BillingConfig {

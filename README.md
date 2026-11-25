@@ -65,7 +65,7 @@ Billing runs against stripe-mock only. No Stripe account, key or CLI is used. st
 curl -s -H 'authorization: Bearer owner' http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/demo-postings-search/accounts:batchGet
 ```
 
-5. In a second terminal run `npm run send-event -- checkout.session.completed <your user id>`. The page changes to `Alerts plan` and `Alerts are active`. Run `npm run send-event -- customer.subscription.deleted <your user id>` to switch them off. Sending the same event id again prints `duplicate`.
+5. In a second terminal run `npm run send-event -- checkout.session.completed <your user id>`. The page changes to `Alerts plan` and `Alerts are active`. Run `npm run send-event -- customer.subscription.deleted <your user id>` to switch them off, and the first command again to switch them on. Each run stamps the event with the current time. Sending the same event id again prints `duplicate`.
 
 `npm run send-event` posts to `http://127.0.0.1:3000` unless `APP_URL` is set, and refuses any address that is not 127.0.0.1 or localhost. Checkout builds its return addresses from `APP_ORIGIN` (default `http://127.0.0.1:3000`, so set it when the app runs on another port) and applies the same rule. The steps that sign in, upgrade, send a signed event and see alerts turn on and off are covered by `e2e/billing.spec.ts`. No test runs the `npm run send-event` script or the `curl` command that looks up the user id. Run them by hand against the emulators with the steps above. The webhook checks (bad signature, old or future signature, big body, replay, out of order events, wrong method) are in `tests/rules/webhook.test.ts`.
 

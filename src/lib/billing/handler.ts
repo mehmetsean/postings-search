@@ -1,4 +1,5 @@
 import { withTimeout } from "../accounts/timeout";
+import { stripeWaitMs } from "./config";
 import { mapEvent } from "./events";
 import { applyAction, type Db } from "./record";
 import { maxBody, verifyWebhook } from "./webhook";
@@ -72,7 +73,7 @@ export async function handleCheckout(request: Request, deps: CheckoutDeps): Prom
     return reply(401, { error: "sign_in" });
   }
   try {
-    const id = await withTimeout(deps.createSession({ uid, origin: deps.origin, priceId: deps.priceId }));
+    const id = await withTimeout(deps.createSession({ uid, origin: deps.origin, priceId: deps.priceId }), stripeWaitMs);
     if (!sessionId.test(id)) return reply(502, { error: "checkout_unavailable" });
     return reply(200, { url: `/alerts?checkout=success&session=${id}` });
   } catch (error) {

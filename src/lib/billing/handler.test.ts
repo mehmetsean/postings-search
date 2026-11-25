@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { checkoutWaitMs } from "./client";
 import { handleCheckout, handleWebhook, type CheckoutDeps, type WebhookDeps } from "./handler";
 import type { Db, Tx } from "./record";
 import { buildEvent, signBody } from "./samples";
@@ -172,6 +173,32 @@ describe("handleWebhook", () => {
     spy.mockRestore();
     vi.useRealTimers();
   });
+
+  it("answers 500 when the write is late, and a retry after the late write lands answers duplicate", async () => {
+    vi.useFakeTimers();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { db, store } = memory();
+    let calls = 0;
+    const late: Db = {
+      doc: db.doc,
+      runTransaction: async (job) => {
+        calls += 1;
+        if (calls === 1) await new Promise((done) => setTimeout(done, 12000));
+        return db.runTransaction(job);
+      },
+    };
+    const event = buildEvent("checkout.session.completed", uid, "evt_h10");
+    const pending = handleWebhook(signed(event), webhookDeps(late));
+    await vi.advanceTimersByTimeAsync(10000);
+    expect((await pending).status).toBe(500);
+    expect(store.size).toBe(0);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(store.get(`users/${uid}/entitlements/alerts`)).toMatchObject({ active: true });
+    const retry = await handleWebhook(signed(event), webhookDeps(late));
+    expect(await retry.json()).toEqual({ received: true, result: "duplicate" });
+    spy.mockRestore();
+    vi.useRealTimers();
+  });
 });
 
 function checkoutDeps(patch: Partial<CheckoutDeps> = {}): CheckoutDeps {
@@ -238,9 +265,28 @@ describe("handleCheckout", () => {
     vi.useFakeTimers();
     const slow = checkoutDeps({ createSession: () => new Promise(() => {}) });
     const pending = handleCheckout(checkout("Bearer tok1"), slow);
-    await vi.advanceTimersByTimeAsync(10000);
+    await vi.advanceTimersByTimeAsync(5000);
     expect((await pending).status).toBe(502);
     vi.useRealTimers();
     spy.mockRestore();
+  });
+
+  it("answers within 15 seconds when the token check takes 9.999 seconds and the session never answers, before the page stops waiting", async () => {
+    vi.useFakeTimers();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const verifyToken = () => new Promise<string>((done) => setTimeout(() => done(uid), 9999));
+    const deps = checkoutDeps({ verifyToken, createSession: () => new Promise(() => {}) });
+    let answer: Response | null = null;
+    void handleCheckout(checkout("Bearer tok1"), deps).then((response) => {
+      answer = response;
+    });
+    await vi.advanceTimersByTimeAsync(14998);
+    expect(answer).toBeNull();
+    await vi.advanceTimersByTimeAsync(2);
+    expect((answer as Response | null)?.status).toBe(502);
+    expect(15000).toBeLessThan(checkoutWaitMs);
+    expect(spy).toHaveBeenLastCalledWith("Checkout failed:", "timeout");
+    spy.mockRestore();
+    vi.useRealTimers();
   });
 });

@@ -1,7 +1,7 @@
 import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildEvent, loadSample, sampleNames, sendEvent, signBody } from "./samples";
 
 const dir = mkdtempSync(path.join(process.env.TZ_SCRATCH ?? os.tmpdir(), "samples-test-"));
@@ -44,6 +44,27 @@ describe("buildEvent", () => {
     const second = buildEvent("checkout.session.completed", "bob2", "evt_x2") as { data: { object: { client_reference_id: string } } };
     expect(second.data.object.client_reference_id).toBe("bob2");
     expect((loadSample("checkout.session.completed").data as { object: { client_reference_id: string } }).object.client_reference_id).toBe("demouser0000000000000000001");
+  });
+});
+
+describe("buildEvent created time", () => {
+  it("stamps the current time in whole seconds, so a later send is never older than an earlier one", () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(1800000000999);
+      const first = buildEvent("customer.subscription.deleted", "alice1", "evt_c1");
+      vi.setSystemTime(1800000001000);
+      const second = buildEvent("checkout.session.completed", "alice1", "evt_c2");
+      expect(first.created).toBe(1800000000);
+      expect(second.created).toBe(1800000001);
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(loadSample("customer.subscription.deleted").created).toBe(1790000100);
+  });
+
+  it("takes a created time given by the caller", () => {
+    expect(buildEvent("checkout.session.completed", "alice1", "evt_c3", 42).created).toBe(42);
   });
 });
 

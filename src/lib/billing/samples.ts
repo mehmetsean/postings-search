@@ -28,13 +28,17 @@ export function loadSample(name: SampleName, dir: string = folder): Json {
   return value;
 }
 
-export function buildEvent(name: SampleName, uid: string, eventId: string, dir: string = folder): Json {
+export function nowSeconds(): number {
+  return Math.floor(Date.now() / 1000);
+}
+
+export function buildEvent(name: SampleName, uid: string, eventId: string, created: number = nowSeconds(), dir: string = folder): Json {
   const event = loadSample(name, dir);
   const data = event.data as { object: Json };
   const object = data.object;
   if (name === "checkout.session.completed") object.client_reference_id = uid;
   if (name === "customer.subscription.deleted") object.metadata = { uid };
-  return { ...event, id: eventId };
+  return { ...event, id: eventId, created };
 }
 
 export function signBody(body: string, secret: string, nowMs: number): string {

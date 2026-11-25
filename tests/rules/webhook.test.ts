@@ -49,12 +49,12 @@ describe.skipIf(emulator === undefined)("billing webhook on the emulators", () =
 
   it("sets the entitlement active for a signed completed event and records the event id", async () => {
     const id = eventId();
-    const response = await sendSigned(buildEvent("checkout.session.completed", uid, id));
+    const response = await sendSigned(buildEvent("checkout.session.completed", uid, id, 1790000007));
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ received: true, result: "applied" });
     expect(await flag(uid)).toBe(true);
     const record = (await db().doc(`billingEvents/${id}`).get()).data();
-    expect(record).toMatchObject({ uid, type: "checkout.session.completed", created: 1790000000 });
+    expect(record).toMatchObject({ uid, type: "checkout.session.completed", created: 1790000007 });
   });
 
   it("answers duplicate for a replay of the same event id and changes nothing", async () => {
@@ -80,6 +80,16 @@ describe.skipIf(emulator === undefined)("billing webhook on the emulators", () =
     const response = await sendSigned(buildEvent("customer.subscription.deleted", uid, eventId()));
     expect(response.status).toBe(200);
     expect(await flag(uid)).toBe(false);
+  });
+
+  it("turns alerts on, off and on again for one user with events built at send time, like the README steps", async () => {
+    const results: string[] = [];
+    for (const name of ["checkout.session.completed", "customer.subscription.deleted", "checkout.session.completed"] as const) {
+      const answer = (await (await sendSigned(buildEvent(name, uid, eventId()))).json()) as { result: string };
+      results.push(answer.result);
+    }
+    expect(results).toEqual(["applied", "applied", "applied"]);
+    expect(await flag(uid)).toBe(true);
   });
 
   it("answers 400 for a wrong secret, no header and a changed body, and writes nothing", async () => {

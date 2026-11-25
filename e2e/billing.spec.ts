@@ -28,7 +28,7 @@ test("a signed-out visitor is asked to sign in on /alerts", async ({ page }) => 
   await expect(page.getByRole("button", { name: "Upgrade to alerts" })).toHaveCount(0);
 });
 
-test("upgrade through checkout, then the signed event turns alerts on, and a deleted subscription turns them off", async ({ page }, info) => {
+test("upgrade through checkout, then the signed event turns alerts on, a deleted subscription turns them off, and a new completed event turns them on again", async ({ page }, info) => {
   const email = newEmail(info.project.name);
   await createAccount(page, email);
   await accountBar(page).getByRole("link", { name: "Alerts" }).click();
@@ -61,6 +61,10 @@ test("upgrade through checkout, then the signed event turns alerts on, and a del
   expect(gone.status).toBe(200);
   await expect(page.getByText("Alerts are not active")).toBeVisible();
   await expect(page.getByRole("button", { name: "Upgrade to alerts" })).toBeVisible();
+
+  const again = await sendEvent(webhook, buildEvent("checkout.session.completed", uid, eventId()), secret);
+  expect(await again.json()).toEqual({ received: true, result: "applied" });
+  await expect(page.getByText("Alerts are active")).toBeVisible();
 });
 
 test("the cancel state says nothing was paid, and the upgrade shows an error when checkout is down", async ({ page }, info) => {
