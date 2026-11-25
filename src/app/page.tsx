@@ -11,7 +11,7 @@ export default function Home() {
     <div className="page">
       <header>
         <h1>postings-search</h1>
-        <p className="lead">Search over synthetic job postings, planned for a later step.</p>
+        <p className="lead">Search over synthetic job postings. The search API is built. The search page is planned for a later step.</p>
       </header>
       <main>
         <h2>First 10 fixture titles</h2>

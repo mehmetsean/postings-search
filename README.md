@@ -1,25 +1,40 @@
 # postings-search
 
-A small full-stack job posting search app for learning and portfolio use. It is planned to index synthetic postings in Elasticsearch, cache results in Redis and show them in a Next.js interface.
+A small full-stack job posting search app for learning and portfolio use. It indexes synthetic postings in Elasticsearch, answers filtered and ranked queries through `GET /api/search` and caches results in Redis. A Next.js search interface is planned.
 
-Status: step 1 of 7, scaffold only. Built so far: the posting type and zod validator, a loader with clean errors, a JSON fixture of 24 synthetic postings, a home page that lists the first 10 titles, and tests. Search is planned to come in later steps. An NDJSON fixture is planned for step 2.
+Status: steps 1 and 2 of 7. Built so far: the posting type and zod validator, loaders with clean errors for a JSON fixture and a bulk NDJSON fixture of 24 synthetic postings, the Elasticsearch index mapping and a load script, the search API (parameter parsing, query builder, facets, highlights, paging, Redis cache, rate limit, error codes), a home page that lists the first 10 titles, and tests. The search page is planned to come in later steps. See docs/spec.md for the API contract.
 
 ## Quickstart
 
 ```
 npm ci
 npx playwright install chromium
-npm run check
+npm run services:up
+npm run load-index
 npm run dev
 ```
 
+In a second terminal:
+
+```
+curl 'http://127.0.0.1:3000/api/search?q=dbt&remote=remote&pageSize=2'
+```
+
+This returns `total` 2, the two postings that mention dbt, facets and highlighted text segments. Stop the services with `npm run services:down`.
+
+`npm run services:up` starts Elasticsearch 8.15 and Redis 7 from `docker-compose.yml` on 127.0.0.1 and waits until both are healthy. It uses `docker compose` when the plugin exists and `docker-compose` otherwise. The Elasticsearch data folder is in memory, so the index is empty after a restart: run `npm run load-index` again. `ES_URL`, `REDIS_URL` and `ES_INDEX` change the addresses and the index name (defaults: `http://127.0.0.1:9200`, `redis://127.0.0.1:6379`, `postings`).
+
+`npm run dev` and `npm run start` run `server.mjs`, a small server around Next.js. It sets the `x-remote-address` header from the socket, so the rate limit does not trust headers a client can send. Without it all callers share one rate limit bucket.
+
 ## Checks
 
-Checked locally with npm run check: lint, type check, unit tests with coverage, build, browser tests, dash check. CI runs the same checks on every pull request.
+`npm run check` runs lint, type check, unit tests with coverage, integration tests, a build with browser tests, and the dash check. Run `npm run services:up` and `npm run load-index` first: the integration tests need the services and Docker. The check script sets `ES_URL` and `REDIS_URL` for the integration tests. Without `ES_URL` the integration tests skip with a message, so `npm run test:integration` alone reports them as skipped.
+
+The integration tests (`tests/integration`) create their own indexes (`postings-test`, `postings-test-mixed`, `postings-test-server`), delete them at the end and use Redis database 1, which they empty. They do not touch the `postings` index. Coverage thresholds (90 percent) apply to `src/lib`, except the two files that talk to Elasticsearch and Redis (`services.ts` and `load.ts`), which only the integration tests run.
+
+The CI workflow runs lint, type check, unit tests, browser tests and the dash check. It runs the integration tests on GitHub-hosted runners only. They run in `npm run check` on any machine with Docker.
 
 The browser tests need Chromium from `npx playwright install`. The `e2e` script builds the app first. The dash check (`scripts/check-dashes.mjs`) reads every tracked file and every new file that git does not ignore. It fails on figure dash, en dash, em dash, horizontal bar, two-em and three-em dash, minus sign, zero-width characters (U+200B to U+200D, U+2060, U+FEFF), direction marks and controls (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), and any character that becomes one of these after NFKC normalization. It checks file names as well as file contents, and a file that is not valid UTF-8 fails. It does not read package-lock.json, files ending in .png, .ico, .woff, .woff2, .pdf or .svgz, or directories and links to directories, but it still checks their names.
-
-`docker-compose.yml` has Elasticsearch 8 and Redis 7 bound to 127.0.0.1 for local use. They are not used yet.
 
 ## Data
 

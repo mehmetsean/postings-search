@@ -22,4 +22,4 @@ Test tools considered: Vitest with fast-check for unit and property tests, Playw
 ## Consequences
 
 - Two definitions of the record shape exist, and the comparison test is the check that they agree. Loading a real generator export is planned to be tried in a later step.
-- Search, cache and the API route are planned for later steps.
+- The search route, the Elasticsearch index and the Redis cache are described in docs/adr/0002-search-services.md. The search page is planned for a later step.
