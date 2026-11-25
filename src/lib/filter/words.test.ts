@@ -44,4 +44,30 @@ describe("tokenize", () => {
       }),
     );
   });
+
+  it("gives the words a plain character loop gives, for any Unicode text", () => {
+    const wordChar = /[\p{L}\p{N}_]/u;
+    function reference(text: string): string[] {
+      const chars = [...text];
+      const words: string[] = [];
+      let current = "";
+      chars.forEach((c, i) => {
+        const joins = [".", "'", "\u2019"].includes(c) && current !== "" && wordChar.test(chars[i + 1] ?? "");
+        if (wordChar.test(c) || joins) current += c;
+        else {
+          if (current !== "") words.push(current.toLowerCase());
+          current = "";
+        }
+      });
+      if (current !== "") words.push(current.toLowerCase());
+      return words;
+    }
+    fc.assert(
+      fc.property(fc.string({ unit: "grapheme", maxLength: 60 }), fc.string({ unit: "binary", maxLength: 60 }), (a, b) => {
+        expect(tokenize(a)).toEqual(reference(a));
+        expect(tokenize(`${a}.${b}'`)).toEqual(reference(`${a}.${b}'`));
+      }),
+      { numRuns: 300 },
+    );
+  });
 });

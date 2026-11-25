@@ -1,9 +1,11 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { generatePostings, parseArgs, toJson, toNdjson } from "../src/lib/generate/generate";
+import { fileURLToPath } from "node:url";
+import { checkOutside, generatePostings, parseArgs, toJson, toNdjson } from "../src/lib/generate/generate";
 
 try {
   const args = parseArgs(process.argv.slice(2));
+  checkOutside(args.out, args.count, path.join(path.dirname(fileURLToPath(import.meta.url)), ".."));
   const list = generatePostings(args.count, args.seed);
   mkdirSync(args.out, { recursive: true });
   if (args.format !== "ndjson") writeFileSync(path.join(args.out, "postings.json"), toJson(list));

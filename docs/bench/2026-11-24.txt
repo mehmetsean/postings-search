@@ -9,12 +9,12 @@ load: 1.8 s for the bulk load and refresh
 queries: 20 fixed queries, concurrency 8, 15 repeats each, through handleSearch (the route logic)
 
 mode                            requests   p50 ms   p95 ms
-route, no cache                      300     14.5     41.2
-route, no cache, one at a time       300      3.0     11.3
-route, redis cache hit               300      0.5      0.7
-scan in memory, one at a time        300     19.1     26.8
+route, no cache                      300     14.4     33.6
+route, no cache, one at a time       300      3.4     10.9
+route, redis cache hit               300      0.5      1.0
+scan in memory, one at a time        300     18.8     26.2
 
-scan index build: 424 ms for 100000 records (once)
+scan index build: 419 ms for 100000 records (once)
 The first two rows run 8 requests at once and then one at a time. The scan row runs one at a time.
 The scan also builds the response page and facets. Elasticsearch times include the HTTP round trip to the container.
 

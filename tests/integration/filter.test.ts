@@ -87,7 +87,7 @@ describe.skipIf(!enabled)("static filter against Elasticsearch", () => {
         expect(idList(got)).toEqual(idList(want));
         expect(got.facets).toEqual(want.facets);
       }),
-      { numRuns: 60 },
+      { numRuns: 60, seed: process.env.FC_SEED === undefined ? undefined : Number(process.env.FC_SEED) },
     );
     expect(nonEmpty).toBeGreaterThan(15);
   });

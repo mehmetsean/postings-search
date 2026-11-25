@@ -3,6 +3,8 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { maxWindow } from "../ui/state";
+import { benchQueries } from "./bench";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const readme = readFileSync(path.join(root, "README.md"), "utf8");
@@ -57,7 +59,78 @@ describe("README numbers", () => {
   });
 });
 
+describe("numbers in the README prose", () => {
+  const file = /docs\/bench\/\d{4}-\d{2}-\d{2}\.txt/.exec(readme)?.[0] ?? "";
+  const text = readFileSync(path.join(root, file), "utf8");
+
+  it("quotes the scan p50 and says it is above every route row", () => {
+    const rows = benchRows(text);
+    const scan = rows.find((row) => row.name.startsWith("scan"));
+    const routes = rows.filter((row) => row.name.startsWith("route"));
+    expect(scan).toBeDefined();
+    expect(routes.length).toBe(3);
+    expect(readme).toContain(`p50 of the scan (${scan?.p50} ms, one query at a time)`);
+    for (const row of routes) expect(Number(scan?.p50)).toBeGreaterThan(Number(row.p50));
+  });
+
+  it("quotes the sizes, the query count, the repeats and the concurrency the file prints", () => {
+    const header = /^queries: (\d+) fixed queries, concurrency (\d+), (\d+) repeats each/m.exec(text);
+    const records = /^records: (\d+) synthetic postings/m.exec(text);
+    expect(header).not.toBeNull();
+    expect(Number(header?.[1])).toBe(benchQueries.length);
+    expect(readme).toContain(`runs ${header?.[1]} fixed queries`);
+    expect(readme).toContain(`concurrency ${header?.[2]} with ${header?.[3]} repeats each`);
+    expect(readme).toContain(`loads ${Number(records?.[1]).toLocaleString("en-US")} generated records`);
+  });
+
+  it("quotes how many queries have text and how many do not", () => {
+    const lines = text.split("\n").filter((line) => /(ids same|ids not compared|IDS DIFFERENT)$/.test(line));
+    expect(lines).toHaveLength(benchQueries.length);
+    const withText = lines.filter((line) => line.endsWith("ids not compared")).length;
+    const without = lines.filter((line) => line.endsWith("ids same")).length;
+    expect(withText + without).toBe(benchQueries.length);
+    expect(withText).toBe(benchQueries.filter((q) => q.includes("q=")).length);
+    expect(readme).toContain(`the ${without} queries without text`);
+    expect(readme).toContain(`the ${withText} queries with text`);
+  });
+
+  it("quotes the demo size and the page cap that the code and the data have", () => {
+    const demo = JSON.parse(readFileSync(path.join(root, "data", "demo", "postings.json"), "utf8")) as unknown[];
+    expect(readme).toContain(`a prebuilt file of ${demo.length} synthetic postings`);
+    expect(readme).toContain(`--count ${demo.length} --seed 2026`);
+    const spec = readFileSync(path.join(root, "docs", "spec.md"), "utf8");
+    expect(spec).toContain(`capped at ${maxWindow}`);
+    expect(spec).toContain(`"Showing the first ${maxWindow} of N postings`);
+  });
+});
+
 describe("screenshots", () => {
+  function chunkNames(file: string): string[] {
+    const bytes = readFileSync(file);
+    expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    const names: string[] = [];
+    let at = 8;
+    while (at < bytes.length) {
+      names.push(bytes.subarray(at + 4, at + 8).toString("latin1"));
+      at += 12 + bytes.readUInt32BE(at);
+    }
+    expect(at).toBe(bytes.length);
+    return names;
+  }
+
+  it("has only IHDR, IDAT and IEND chunks in each PNG", () => {
+    const folder = path.join(root, "docs", "screenshots");
+    const files = readdirSync(folder);
+    expect(files.length).toBe(2);
+    for (const name of files) {
+      const names = chunkNames(path.join(folder, name));
+      expect(names[0]).toBe("IHDR");
+      expect(names[names.length - 1]).toBe("IEND");
+      expect(names.length).toBeGreaterThan(2);
+      expect(names.every((n) => ["IHDR", "IDAT", "IEND"].includes(n))).toBe(true);
+    }
+  });
+
   const folder = path.join(root, "docs", "screenshots");
 
   it("holds two PNG files under 300 KB and the README shows both with alt text", () => {

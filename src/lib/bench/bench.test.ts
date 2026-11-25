@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parseParams } from "../search/params";
-import { benchQueries, percentile, runPool, summary } from "./bench";
+import { benchQueries, compareAnswers, countAgree, isLocalUrl, percentile, runPool, summary } from "./bench";
 
 describe("percentile", () => {
   it("uses the nearest rank on sorted values", () => {
@@ -63,5 +63,44 @@ describe("benchQueries", () => {
     expect(benchQueries.filter((q) => q.includes("q=")).length).toBeGreaterThanOrEqual(8);
     expect(benchQueries.filter((q) => !q.includes("q=")).length).toBeGreaterThanOrEqual(8);
     expect(benchQueries.some((q) => q.includes("sort=date"))).toBe(true);
+  });
+});
+
+describe("compareAnswers", () => {
+  const a = { total: 5, ids: ["x", "y"] };
+
+  it("agrees when the totals match and, without text, the ids match in order", () => {
+    expect(compareAnswers(a, { total: 5, ids: ["x", "y"] }, false)).toEqual({ sameTotal: true, sameIds: true, agree: true });
+  });
+
+  it("does not agree when the order, a missing id, an extra id or the total differ", () => {
+    expect(compareAnswers(a, { total: 5, ids: ["y", "x"] }, false).agree).toBe(false);
+    expect(compareAnswers(a, { total: 5, ids: ["x"] }, false).agree).toBe(false);
+    expect(compareAnswers(a, { total: 5, ids: ["x", "y", "z"] }, false).agree).toBe(false);
+    expect(compareAnswers(a, { total: 6, ids: ["x", "y"] }, false)).toEqual({ sameTotal: false, sameIds: true, agree: false });
+  });
+
+  it("compares only the totals when the query has text", () => {
+    expect(compareAnswers(a, { total: 5, ids: ["q"] }, true)).toEqual({ sameTotal: true, sameIds: null, agree: true });
+    expect(compareAnswers(a, { total: 4, ids: ["x", "y"] }, true).agree).toBe(false);
+  });
+
+  it("counts the agreeing comparisons", () => {
+    const yes = compareAnswers(a, a, false);
+    const no = compareAnswers(a, { total: 1, ids: [] }, false);
+    expect(countAgree([yes, no, yes])).toBe(2);
+    expect(countAgree([])).toBe(0);
+  });
+});
+
+describe("isLocalUrl", () => {
+  it("accepts 127.0.0.1 and localhost only", () => {
+    expect(isLocalUrl("http://127.0.0.1:9200")).toBe(true);
+    expect(isLocalUrl("redis://localhost:6379/3")).toBe(true);
+    expect(isLocalUrl("http://example.com:9200")).toBe(false);
+    expect(isLocalUrl("http://127.0.0.1.example.com")).toBe(false);
+    expect(isLocalUrl("http://user@evil.com@127.0.0.1")).toBe(true);
+    expect(isLocalUrl("not a url")).toBe(false);
+    expect(isLocalUrl("")).toBe(false);
   });
 });

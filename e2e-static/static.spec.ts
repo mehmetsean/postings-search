@@ -39,12 +39,27 @@ test("shows every demo posting at first and says it is a reduced mode", async ({
   await expect(page.getByRole("link", { name: "Sign in" })).toHaveCount(0);
 });
 
-test("never calls the search route or any other host", async ({ page }) => {
+test("never calls the search route or any other host, through typing, a chip, sort, paging and a retry", async ({ page }, info) => {
   const seen: string[] = [];
   page.on("request", (request) => seen.push(request.url()));
-  await page.goto("./?q=dbt");
-  await expect(status(page)).toHaveText(statusFor(postings.filter((p) => hasWord(p, "dbt")).length));
-  expect(seen.length).toBeGreaterThan(3);
+  await page.goto("./");
+  await expect(status(page)).toHaveText(statusFor(postings.length));
+  await page.getByRole("textbox", { name: "Search postings" }).fill("sql");
+  await expect(page).toHaveURL(/\?q=sql$/);
+  await openFilters(page, info.project.name);
+  await page.getByRole("button", { name: /^Remote \(/ }).click();
+  await expect(page).toHaveURL(/remote=remote/);
+  await page.getByLabel("Sort").selectOption("date");
+  await expect(page).toHaveURL(/sort=date/);
+  await page.getByRole("link", { name: "Next" }).click();
+  await expect(page).toHaveURL(/page=2/);
+  await page.route("**/demo/postings.json", (route) => route.fulfill({ status: 500, body: "no" }));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.unroute("**/demo/postings.json");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.locator(".error-box")).toHaveCount(0);
+  expect(seen.length).toBeGreaterThan(8);
   expect(seen.filter((url) => url.includes("/api/"))).toEqual([]);
   expect(seen.filter((url) => !url.startsWith("http://127.0.0.1:"))).toEqual([]);
   expect(seen.some((url) => url.endsWith("/postings-search/demo/postings.json"))).toBe(true);

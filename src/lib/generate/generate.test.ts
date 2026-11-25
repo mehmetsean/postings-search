@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { parsePostings, postingSchema } from "../posting";
-import { parseBulk } from "../bulk";
-import { readFileSync } from "node:fs";
-import { baseDate, generatePostings, parseArgs, toJson, toNdjson } from "./generate";
+import { loadBulk, parseBulk } from "../bulk";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { baseDate, checkOutside, generatePostings, maxInRepo, parseArgs, toJson, toNdjson } from "./generate";
 
 describe("generatePostings", () => {
   it("is the same for the same seed and different for another seed", () => {
@@ -88,5 +90,53 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["--count", "x", "--out", "/tmp/x"])).toThrow("--count must be a whole number");
     expect(() => parseArgs(["--count", "1", "--out", "/tmp/x", "--format", "csv"])).toThrow("--format must be json, ndjson or both");
     expect(() => parseArgs(["--count", "1", "--out", "/tmp/x", "--what", "1"])).toThrow("Unknown option --what");
+  });
+});
+
+describe("seed 42, first 1000 records", () => {
+  const list = generatePostings(1000, 42);
+
+  it("has counts that were also made with grep on the written JSON", () => {
+    expect(list.filter((p) => p.remote_policy === "remote")).toHaveLength(333);
+    expect(list.filter((p) => p.salary_min === null)).toHaveLength(65);
+    expect(list.filter((p) => p.seniority === "lead")).toHaveLength(88);
+    expect(list.filter((p) => p.currency === "GBP")).toHaveLength(127);
+  });
+
+  it("uses GBP exactly for the places that end in UK and keeps the three remote policies as a partition", () => {
+    expect(list.filter((p) => p.location.endsWith(", UK"))).toHaveLength(127);
+    expect(list.every((p) => (p.currency === "GBP") === p.location.endsWith(", UK"))).toBe(true);
+    const total = ["onsite", "hybrid", "remote"].reduce((sum, name) => sum + list.filter((p) => p.remote_policy === name).length, 0);
+    expect(total).toBe(1000);
+  });
+});
+
+describe("bulk loader on a larger generated file", () => {
+  it("loads 5000 generated records from a file and gives them back unchanged", () => {
+    const list = generatePostings(5000, 9);
+    const dir = mkdtempSync(path.join(os.tmpdir(), "generated-"));
+    const file = path.join(dir, "postings.ndjson");
+    writeFileSync(file, toNdjson(list, "other"));
+    const entries = loadBulk("postings", file);
+    expect(entries).toHaveLength(5000);
+    expect(entries.every((e) => e.index === "postings")).toBe(true);
+    expect(entries.map((e) => e.posting)).toEqual(list);
+  });
+});
+
+describe("checkOutside", () => {
+  const root = path.resolve("/work/repo");
+
+  it("refuses a big output inside the repository, also through dot dot paths", () => {
+    expect(() => checkOutside("/work/repo/data/big", maxInRepo + 1, root)).toThrow("Refusing to write 5001 records inside the repository (more than 5000): use a folder outside it");
+    expect(() => checkOutside("/work/repo/x/../y", 100000, root)).toThrow("Refusing to write 100000 records");
+    expect(() => checkOutside("/work/repo", 100000, root)).toThrow("Refusing");
+  });
+
+  it("allows a small output inside, and any output outside", () => {
+    expect(() => checkOutside("/work/repo/data/demo", maxInRepo, root)).not.toThrow();
+    expect(() => checkOutside("/work/other/big", 100000, root)).not.toThrow();
+    expect(() => checkOutside("/work/repo-two", 100000, root)).not.toThrow();
+    expect(() => checkOutside("/work/repo/../elsewhere", 100000, root)).not.toThrow();
   });
 });

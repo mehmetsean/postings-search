@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { benchQueries, runPool, summary } from "../src/lib/bench/bench";
+import { benchQueries, compareAnswers, countAgree, isLocalUrl, runPool, summary, type Comparison } from "../src/lib/bench/bench";
 import { parseBulk } from "../src/lib/bulk";
 import { readText } from "../src/lib/fixture";
 import { prepare } from "../src/lib/filter/filter";
@@ -62,14 +62,19 @@ async function total(deps: Deps, query: string): Promise<{ total: number; ids: s
 }
 
 async function clearCache(redis: import("ioredis").default): Promise<void> {
-  const keys = await redis.keys(`search:v1:${index}:*`);
-  if (keys.length > 0) await redis.del(keys);
+  const stream = redis.scanStream({ match: `search:v1:${index}:*`, count: 200 });
+  for await (const keys of stream) {
+    if ((keys as string[]).length > 0) await redis.del(keys as string[]);
+  }
 }
 
 async function main(): Promise<void> {
   const lines: string[] = [];
   const say = (line: string) => lines.push(line);
   const config = { ...configFromEnv(), index, redisUrl: process.env.REDIS_URL ?? "redis://127.0.0.1:6379/3" };
+  if (!isLocalUrl(config.esUrl) || !isLocalUrl(config.redisUrl)) {
+    throw new Error("ES_URL and REDIS_URL must point to 127.0.0.1 or localhost");
+  }
   const services = createServices(config);
   try {
     const folder = benchFolder();
@@ -109,7 +114,7 @@ async function main(): Promise<void> {
     const prepareMs = performance.now() - prepareStart;
     const scan: number[] = [];
     const checks: string[] = [];
-    let agree = 0;
+    const comparisons: Comparison[] = [];
     for (const query of benchQueries) {
       const parsed = parseParams(new URLSearchParams(query));
       if (!parsed.ok) throw new Error(`Bad bench query: ${query}`);
@@ -120,11 +125,11 @@ async function main(): Promise<void> {
         scan.push(performance.now() - started);
       }
       const es = await total(noCache, query);
-      const same = es.total === last.total;
-      const filterOnly = !query.includes("q=");
-      const sameIds = filterOnly ? JSON.stringify(es.ids) === JSON.stringify(last.hits.map((hit) => String(hit.id))) : null;
-      if (same && sameIds !== false) agree += 1;
-      checks.push(`${query.padEnd(46)}${String(es.total).padStart(7)}${String(last.total).padStart(7)}   ${same ? "same" : "DIFFERENT"}   ${sameIds === null ? "ids not compared" : sameIds ? "ids same" : "IDS DIFFERENT"}`);
+      const scanAnswer = { total: last.total, ids: last.hits.map((hit) => String(hit.id)) };
+      const result = compareAnswers(es, scanAnswer, query.includes("q="));
+      comparisons.push(result);
+      const idText = result.sameIds === null ? "ids not compared" : result.sameIds ? "ids same" : "IDS DIFFERENT";
+      checks.push(`${query.padEnd(46)}${String(es.total).padStart(7)}${String(last.total).padStart(7)}   ${result.sameTotal ? "same" : "DIFFERENT"}   ${idText}`);
     }
 
     say("postings-search bench");
@@ -146,7 +151,7 @@ async function main(): Promise<void> {
     say(`query                                         es hits scan hits  counts   first page`);
     for (const line of checks) say(line);
     say("");
-    say(`agreement: ${agree} of ${benchQueries.length} queries have the same hit count, and the same first page ids when the query has no q`);
+    say(`agreement: ${countAgree(comparisons)} of ${benchQueries.length} queries have the same hit count, and the same first page ids when the query has no q`);
     say("For queries with q, only the hit count is compared. The order of the hits is not compared.");
   } finally {
     await services.es.indices.delete({ index, ignore_unavailable: true });

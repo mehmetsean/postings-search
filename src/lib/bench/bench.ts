@@ -49,3 +49,25 @@ export async function runPool<T>(tasks: (() => Promise<T>)[], limit: number): Pr
   await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker));
   return results;
 }
+
+export type Answer = { total: number; ids: string[] };
+export type Comparison = { sameTotal: boolean; sameIds: boolean | null; agree: boolean };
+
+export function compareAnswers(es: Answer, scan: Answer, hasText: boolean): Comparison {
+  const sameTotal = es.total === scan.total;
+  const sameIds = hasText ? null : es.ids.length === scan.ids.length && es.ids.every((id, i) => id === scan.ids[i]);
+  return { sameTotal, sameIds, agree: sameTotal && sameIds !== false };
+}
+
+export function countAgree(list: Comparison[]): number {
+  return list.filter((item) => item.agree).length;
+}
+
+export function isLocalUrl(value: string): boolean {
+  try {
+    const host = new URL(value).hostname;
+    return host === "127.0.0.1" || host === "localhost";
+  } catch {
+    return false;
+  }
+}

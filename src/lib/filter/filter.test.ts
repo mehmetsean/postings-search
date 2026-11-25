@@ -1,5 +1,6 @@
 import { beforeAll, describe, expect, it } from "vitest";
 import { loadFixture } from "../fixture";
+import type { Posting } from "../posting";
 import { parseParams, type SearchParams } from "../search/params";
 import { prepare, runFilter, type Doc } from "./filter";
 
@@ -175,5 +176,57 @@ describe("facets", () => {
 
   it("lists at most 20 skills", () => {
     expect(runFilter(docs, params(""), now).facets.skills).toHaveLength(20);
+  });
+});
+
+describe("edge cases with changed postings", () => {
+  const first = loadFixture()[0] as Posting;
+
+  function one(changes: Partial<Posting>): Doc[] {
+    return prepare([{ ...first, ...changes }]);
+  }
+
+  function count(list: Doc[], query: string, at: Date = now): number {
+    return runFilter(list, params(query), at).total;
+  }
+
+  it("never matches a salary filter when only one side of the salary is null", () => {
+    const low = one({ salary_min: null, salary_max: 90000 });
+    const high = one({ salary_min: 50000, salary_max: null });
+    for (const query of ["salaryMin=1", "salaryMax=100000", "salaryMin=1&salaryMax=100000"]) {
+      expect(count(low, query), query).toBe(0);
+      expect(count(high, query), query).toBe(0);
+    }
+    expect(count(low, "pageSize=1")).toBe(1);
+  });
+
+  it("keeps a posting dated on the cutoff day at the start and the end of the day, and drops the day before", () => {
+    const list = one({ posted_date: "2026-11-09" });
+    expect(count(list, "postedWithin=7", new Date("2026-11-16T00:00:00Z"))).toBe(1);
+    expect(count(list, "postedWithin=7", new Date("2026-11-16T23:59:59Z"))).toBe(1);
+    expect(count(list, "postedWithin=6", new Date("2026-11-16T00:00:00Z"))).toBe(0);
+    expect(count(list, "postedWithin=7", new Date("2026-11-17T00:00:00Z"))).toBe(0);
+  });
+
+  it("counts the same word once in a field and adds the counts of repeated words for the score", () => {
+    const list = prepare([
+      { ...first, id: "aaaa-0001", title: "Data Data", description: "x" },
+      { ...first, id: "aaaa-0002", title: "Data", description: "x" },
+    ]);
+    const result = runFilter(list, params("q=data+data"), now);
+    expect(result.page.map((d) => d.posting.id)).toEqual(["aaaa-0001", "aaaa-0002"]);
+  });
+});
+
+describe("skills facet with a skills filter", () => {
+  it("applies the filter, so the chosen skill shows the full result count", () => {
+    const result = runFilter(docs, params("skills=sql"), now);
+    expect(result.total).toBe(16);
+    expect(result.facets.skills.slice(0, 4)).toEqual([
+      { value: "sql", count: 16 },
+      { value: "python", count: 8 },
+      { value: "excel", count: 7 },
+      { value: "power bi", count: 4 },
+    ]);
   });
 });

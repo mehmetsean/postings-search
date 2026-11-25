@@ -38,7 +38,7 @@ function textScore(doc: Doc, words: string[], blocked: boolean): number {
   for (const field of fields) {
     const counts = doc[field];
     if (!words.every((word) => counts.has(word))) continue;
-    const sum = words.reduce((total, word) => total + (counts.get(word) ?? 0), 0);
+    const sum = words.reduce((total, word) => total + (counts.get(word) as number), 0);
     best = Math.max(best, boosts[field] * sum);
   }
   return best;
@@ -67,7 +67,7 @@ function otherOk(doc: Doc, params: SearchParams, rules: Rules): boolean {
 function top(counts: Map<string, number>, size: number): Count[] {
   return [...counts]
     .map(([value, count]) => ({ value, count }))
-    .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : a.value > b.value ? 1 : 0))
+    .sort((a, b) => b.count - a.count || (a.value < b.value ? -1 : 1))
     .slice(0, size);
 }
 
@@ -76,7 +76,7 @@ function bump(counts: Map<string, number>, key: string): void {
 }
 
 function byId(a: Doc, b: Doc): number {
-  return a.posting.id < b.posting.id ? -1 : a.posting.id > b.posting.id ? 1 : 0;
+  return a.posting.id < b.posting.id ? -1 : 1;
 }
 
 type Scored = { doc: Doc; score: number };

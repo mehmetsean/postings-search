@@ -31,7 +31,7 @@ How one repository builds two modes:
 
 Navigation in the exported page:
 
-- `router.push` and `next/link`: in a first try, the focus check of the browser test failed because the page was loaded again after a click on Next. This option is not used in static mode.
+- `router.push` and `next/link`: not used in static mode, because a click on Next must keep the focus on the status line and the page must not reload (`e2e-static/static.spec.ts` checks the focus).
 - `window.history.pushState` and `replaceState`: the Next.js guide says they are integrated into the router, so `useSearchParams` updates (https://nextjs.org/docs/app/guides/single-page-applications). The static page uses them through a `historyNav` flag on `SearchApp`, and Previous, Next and Go to page 1 are plain anchors that call `pushState`. Chosen. `e2e-static/static.spec.ts` checks that the focus stays on the status line after Next and that Back returns to the earlier page.
 
 Ranking in static mode:

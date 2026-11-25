@@ -1,3 +1,4 @@
+import path from "node:path";
 import type { Posting } from "../posting";
 
 export const baseDate = "2026-11-24";
@@ -142,6 +143,16 @@ export function toJson(list: Posting[]): string {
 export function toNdjson(list: Posting[], index: string = "postings"): string {
   const action = JSON.stringify({ index: { _index: index } });
   return list.map((p) => `${action}\n${JSON.stringify(p)}\n`).join("");
+}
+
+export const maxInRepo = 5000;
+
+export function checkOutside(out: string, count: number, root: string): void {
+  const relative = path.relative(root, path.resolve(out));
+  const inside = !relative.startsWith("..") && !path.isAbsolute(relative);
+  if (inside && count > maxInRepo) {
+    throw new Error(`Refusing to write ${count} records inside the repository (more than ${maxInRepo}): use a folder outside it`);
+  }
 }
 
 export type Args = { count: number; seed: number; out: string; format: "json" | "ndjson" | "both" };
