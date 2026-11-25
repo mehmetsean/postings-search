@@ -48,7 +48,7 @@ Data model, in `src/lib/accounts/model.ts` (types, limits, paths) and `firestore
 - `AccountProvider` is the only component that talks to Firebase. `src/lib/accounts/firebase.ts` is the only file that is left out of the coverage count, because it only creates the SDK objects and connects them to the emulator ports. `AccountProvider.test.tsx` and `store.test.ts` run the rest with the Firebase modules replaced. Other components read a plain context (`AccountContext`), so component tests pass a fake account.
 - The sign-in page offers email and password (create account and sign in) and an anonymous guest. `src/lib/accounts/messages.ts` turns Firebase error codes into plain messages.
 - Ports: `scripts/emulator-config.mjs` has three profiles, each with its own defaults and variable prefix: `EMU_` for `npm run emulators` (Auth 9099, Firestore 8080), `RULES_` for `npm run test:rules` and `E2E_` for `npm run e2e`. The emulator UI is off. The script writes a config file in `.emulator/` from these values, because `firebase.json` has no variables.
-- `firebase-admin` is a development dependency in this step. The rules test uses it. `setAlertsEntitlement` (`src/lib/accounts/entitlement.ts`) is the function the billing step is planned to call from the webhook.
+- `setAlertsEntitlement` (`src/lib/accounts/entitlement.ts`) is the function the billing webhook calls (docs/adr/0005-billing.md). `firebase-admin` is a runtime dependency since the billing step, because the routes use it.
 - Waits end: an account call with no answer after 10 seconds shows a message. For a save or remove the message says the change may have been made. The first auth answer and the first snapshots also have a 10 second limit, after which the page shows a problem instead of loading forever (`src/components/AccountProvider.test.tsx`). Sign out uses the same limit.
 
 ## Dependency audit
@@ -63,4 +63,4 @@ Data model, in `src/lib/accounts/model.ts` (types, limits, paths) and `firestore
 - Signing out as a guest loses that guest's saved items, because a guest has no email or password to sign in again.
 - Passwords exist only in the Auth emulator and are lost when it stops. Saved items are lost the same way, because no emulator data is exported.
 - Bundle size with accounts off is not measured.
-- Billing is planned for a later step: a signed webhook is planned to call `setAlertsEntitlement`. `src/lib/accounts/entitlement.test.ts` checks that only the data model and the writer name the flag in the source.
+- The billing webhook calls `setAlertsEntitlement` (docs/adr/0005-billing.md). `src/lib/accounts/entitlement.test.ts` lists the source files that name the flag: the data model, the writer, the store, the provider and the billing code.
