@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { signBody } from "./samples";
 import { verifyWebhook } from "./webhook";
@@ -50,5 +51,16 @@ describe("verifyWebhook", () => {
   it("rejects a valid signature over a body that is not JSON", () => {
     const junk = "not json";
     expect(verifyWebhook(new TextEncoder().encode(junk), header(seconds, junk), secret, now)).toEqual({ ok: false, reason: "bad signature" });
+  });
+});
+
+describe("verifyWebhook on arbitrary input", () => {
+  it("never throws and never accepts a header that was not made with the secret", () => {
+    fc.assert(
+      fc.property(fc.string({ unit: "binary", maxLength: 200 }), fc.uint8Array({ maxLength: 200 }), (header, bytes) => {
+        const result = verifyWebhook(bytes, header, secret, now);
+        expect(result.ok).toBe(false);
+      }),
+    );
   });
 });

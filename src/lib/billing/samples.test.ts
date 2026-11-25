@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -12,7 +12,9 @@ function temp(name: string, content: string | Uint8Array): void {
 
 describe("loadSample", () => {
   it("reads every sample file and each type matches its file name", () => {
-    expect(sampleNames.length).toBe(3);
+    const files = readdirSync(path.join(__dirname, "..", "..", "..", "data", "stripe-events")).map((file) => file.replace(/\.json$/, ""));
+    expect(files.length).toBeGreaterThan(0);
+    expect(files.sort()).toEqual([...sampleNames].sort());
     for (const name of sampleNames) {
       const event = loadSample(name);
       expect(event.type).toBe(name);
