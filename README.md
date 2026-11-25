@@ -24,15 +24,17 @@ This returns `total` 2, the two postings that mention dbt, facets and highlighte
 
 `npm run services:up` starts Elasticsearch 8.15 and Redis 7 from `docker-compose.yml` on 127.0.0.1 and waits until both are healthy. It uses `docker compose` when the plugin exists and `docker-compose` otherwise. The Elasticsearch data folder is in memory, so the index is empty after a restart: run `npm run load-index` again. `ES_URL`, `REDIS_URL` and `ES_INDEX` change the addresses and the index name (defaults: `http://127.0.0.1:9200`, `redis://127.0.0.1:6379`, `postings`).
 
-`npm run dev` and `npm run start` run `server.mjs`, a small server around Next.js. It sets the `x-remote-address` header from the socket, so the rate limit does not trust headers a client can send. Without it all callers share one rate limit bucket.
+`npm run dev` and `npm run start` run `server.mjs`, a small server around Next.js. It is required for the rate limit: it sets the `x-remote-address` header from the socket, and the route trusts only that header, and only when it is an IP address. Without `server.mjs`, or behind a reverse proxy, all callers share one rate limit bucket. The server has no login, so keep `HOST` on a loopback address (it warns otherwise).
+
+If the index does not exist the API answers 500 `internal`. Run `npm run load-index` first. The load script refuses index names that do not start with `postings`.
 
 ## Checks
 
 `npm run check` runs lint, type check, unit tests with coverage, integration tests, a build with browser tests, and the dash check. Run `npm run services:up` and `npm run load-index` first: the integration tests need the services and Docker. The check script sets `ES_URL` and `REDIS_URL` for the integration tests. Without `ES_URL` the integration tests skip with a message, so `npm run test:integration` alone reports them as skipped.
 
-The integration tests (`tests/integration`) create their own indexes (`postings-test`, `postings-test-mixed`, `postings-test-server`), delete them at the end and use Redis database 1, which they empty. They do not touch the `postings` index. Coverage thresholds (90 percent) apply to `src/lib`, except the two files that talk to Elasticsearch and Redis (`services.ts` and `load.ts`), which only the integration tests run.
+The integration tests (`tests/integration`) create their own indexes (`postings-test`, `postings-test-mixed`, `postings-test-server`), delete them at the end and use Redis database 1, which they empty. They refuse to run unless `REDIS_URL` ends in `/1`. They do not touch the `postings` index. Coverage thresholds (90 percent) apply to `src/lib`, except the two files that talk to Elasticsearch and Redis (`services.ts` and `load.ts`), which only the integration tests run.
 
-The CI workflow runs lint, type check, unit tests, browser tests and the dash check. It starts the services and runs the integration tests only when the repository is public; `npm run check` always runs them on a machine with Docker.
+The CI workflow runs the same checks, including the integration tests.
 
 The browser tests need Chromium from `npx playwright install`. The `e2e` script builds the app first. The dash check (`scripts/check-dashes.mjs`) reads every tracked file and every new file that git does not ignore. It fails on figure dash, en dash, em dash, horizontal bar, two-em and three-em dash, minus sign, zero-width characters (U+200B to U+200D, U+2060, U+FEFF), direction marks and controls (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), and any character that becomes one of these after NFKC normalization. It checks file names as well as file contents, and a file that is not valid UTF-8 fails. It does not read package-lock.json, files ending in .png, .ico, .woff, .woff2, .pdf or .svgz, or directories and links to directories, but it still checks their names.
 

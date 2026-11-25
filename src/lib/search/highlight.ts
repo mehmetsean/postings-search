@@ -12,7 +12,7 @@ const entities: Record<string, string> = {
 };
 
 function decode(value: string): string {
-  return value.replace(/&(?:lt|gt|quot|amp|#x27|#x2F);/g, (match) => entities[match] ?? match);
+  return value.replace(/&(?:lt|gt|quot|amp|#x27|#x2F);/g, (match) => entities[match] as string);
 }
 
 export function toSegments(fragment: string): Segment[] {

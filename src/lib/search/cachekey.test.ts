@@ -19,6 +19,12 @@ describe("cacheKey", () => {
     expect(key([])).toBe('search:v1:["",null,null,null,[],null,null,null,1,20,"relevance"]');
   });
 
+  it("is the same for q and location in other case or spacing", () => {
+    expect(key([["q", "  Data   ANALYST "], ["location", "Denver  CO"]])).toBe(
+      key([["q", "data analyst"], ["location", "denver co"]]),
+    );
+  });
+
   it("keeps a zero value apart from a missing one", () => {
     expect(key([["salaryMin", "0"]])).not.toBe(key([]));
   });
@@ -73,7 +79,8 @@ describe("cacheKey properties", () => {
     );
     fc.assert(
       fc.property(fc.string({ maxLength: 20 }), fc.string({ maxLength: 20 }), (a, b) => {
-        fc.pre(a.trim() !== b.trim());
+        const norm = (x: string) => x.trim().replace(/\s+/g, " ").toLowerCase();
+        fc.pre(norm(a) !== norm(b));
         expect(key([["q", a]])).not.toBe(key([["q", b]]));
       }),
     );

@@ -23,8 +23,8 @@ describe("parseParams defaults and normalizing", () => {
     expect(good("")).toEqual({ q: "", skills: [], page: 1, pageSize: 20, sort: "relevance" });
   });
 
-  it("trims q and keeps its case", () => {
-    expect(good("q=%20%20Data%20Analyst%20").q).toBe("Data Analyst");
+  it("trims q, collapses spaces and lowercases it", () => {
+    expect(good("q=%20%20Data%20%20%20Analyst%20").q).toBe("data analyst");
   });
 
   it("lowercases, deduplicates and sorts skills", () => {
@@ -39,7 +39,7 @@ describe("parseParams defaults and normalizing", () => {
       q: "bi",
       remote: "hybrid",
       seniority: "lead",
-      location: "Denver",
+      location: "denver",
       skills: ["sql"],
       salaryMin: 1000,
       salaryMax: 2000,
@@ -118,6 +118,18 @@ describe("parseParams type errors", () => {
     expect(bad("seniority=boss").field).toBe("seniority");
     expect(bad("sort=price").message).toBe("sort must be one of relevance, date");
     expect(good("seniority=lead").seniority).toBe("lead");
+  });
+
+  it("normalizes location like q", () => {
+    expect(good("location=%20Portland%20%20ME%20").location).toBe("portland me");
+  });
+
+  it("rejects NUL and control characters in q, location and skills", () => {
+    for (const code of ["%00", "%01", "%09", "%0A", "%1F", "%7F", "%C2%85"]) {
+      expect(bad(`q=a${code}b`)).toEqual({ field: "q", message: "q must not contain control characters" });
+      expect(bad(`location=a${code}b`).field).toBe("location");
+      expect(bad(`skills=a${code}b`).field).toBe("skills");
+    }
   });
 
   it("rejects unknown keys and repeated keys", () => {

@@ -41,7 +41,7 @@ describe("buildQuery", () => {
 
   it("builds a location match that needs every word", () => {
     expect(filterOf("location=Portland%20ME")).toEqual([
-      { match: { location: { query: "Portland ME", operator: "and" } } },
+      { match: { location: { query: "portland me", operator: "and" } } },
     ]);
   });
 

@@ -73,10 +73,10 @@ Parameters are all optional, and repeated keys are not allowed:
 
 | name | type | rule |
 | --- | --- | --- |
-| q | string | trimmed, 0 to 200 characters |
+| q | string | 0 to 200 characters after normalizing, no control characters |
 | remote | string | one of `onsite`, `hybrid`, `remote` |
 | seniority | string | one of `intern`, `junior`, `mid`, `senior`, `staff`, `lead` |
-| location | string | 1 to 80 characters, trimmed |
+| location | string | 1 to 80 characters after normalizing, no control characters |
 | skills | string | comma list, at most 10 items, each 1 to 40 characters |
 | salaryMin | integer | 0 to 10000000, USD per year |
 | salaryMax | integer | 0 to 10000000, not below salaryMin |
@@ -87,16 +87,16 @@ Parameters are all optional, and repeated keys are not allowed:
 
 Filter rules:
 
-- `q` must have every word in the same field (title, skills or description). Title counts three times and skills twice in the score. Words are not stemmed.
+- `q` must have every word in the same field (title, skills or description). The query asks for a boost of 3 on the title and 2 on skills; a test checks that title hits rank before a description-only hit. Words are not stemmed: `engineers` does not find `Engineer` (tested).
 - `location` needs every word, in any order and any case.
 - `skills` needs every listed skill. Skills match whatever the case in the stored posting, because the skills field has a lowercase normalizer.
 - The salary filter matches a posting when its range overlaps the requested range, edges included. Only USD postings with both salary fields set can match. Postings in other currencies or with a null salary never match a salary filter. A request with only `salaryMin` keeps postings whose top salary is at least that value. A request with only `salaryMax` keeps postings whose bottom salary is at most that value.
 - `postedWithin` keeps postings with a posted date on or after today minus that many days, in UTC. The clock is injected and pinned in tests.
 - Responses show salary fields as null when the posting has none.
 
-Normalization: defaults filled, `q` trimmed, skills lowercased, deduplicated and sorted. The cache key is built from the normalized parameters only, so parameter order and skill order do not matter.
+Normalization: defaults filled; `q` and `location` trimmed, runs of whitespace collapsed to one space and lowercased; skills lowercased, deduplicated and sorted. These are the only normalizations. The cache key is built from the normalized parameters only, so parameter order and skill order do not matter.
 
-Limits: `page * pageSize` is at most 1000. The rate limit is 60 requests per 60 seconds per remote address, as a fixed window counted in Redis. The address comes from the socket, set by `server.mjs` in the `x-remote-address` header after it removes any value the client sent. The rate limit fails open when Redis is down. The route ignores request bodies. The cache expires after 30 seconds, and a Redis failure skips the cache.
+Limits: `page * pageSize` is at most 1000. The rate limit is 60 requests per 60 seconds per remote address, as a fixed window counted in Redis. The address comes from the socket, set by `server.mjs` in the `x-remote-address` header, overwriting any value the client sent. The route accepts the value only when it is an IP address; anything else counts as `unknown`, one shared bucket. Without `server.mjs`, or behind a reverse proxy, all callers share one bucket. The rate limit fails open when Redis is down. The route ignores request bodies. Methods other than GET get 405 (tested through the real server). The cache expires after 30 seconds, and a Redis failure skips the cache.
 
 Response 200:
 
@@ -126,7 +126,7 @@ Errors are always `{ "error": { "code": "", "message": "", "field": "" } }`:
 - 400 `invalid_param` for: unknown key, wrong type, out of range, repeated key, salaryMax below salaryMin, page times pageSize above 1000. `field` names the parameter.
 - 429 `rate_limited`, with a `Retry-After` header in seconds.
 - 503 `search_unavailable` when Elasticsearch cannot be reached. A Redis failure skips the cache and answers.
-- 500 `internal` for anything else, with no stack trace in the body.
+- 500 `internal` for anything else, with no stack trace in the body. A missing index is one case: run `npm run load-index` first.
 
 ## Test plan
 

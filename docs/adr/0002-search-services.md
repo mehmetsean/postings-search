@@ -17,30 +17,29 @@ Elasticsearch client:
 
 - `@elastic/elasticsearch` 8.15.3, the 8.x client from Elastic, same major version as the server.
 - Plain `fetch` calls to the REST API: no dependency, but request building, retries and error types are written by hand.
-- A 9.x client: matches a 9.x server, not the 8.15 server used here.
 
 Redis client:
 
-- `ioredis` 6.1.0. Its options include `lazyConnect`, `commandTimeout` and `maxRetriesPerRequest` (see `node_modules/ioredis/built/redis/RedisOptions.d.ts`), which are the knobs needed to fail fast.
+- `ioredis` 6.1.0. Its options include `lazyConnect`, `commandTimeout` and `maxRetriesPerRequest` (see `node_modules/ioredis/built/redis/RedisOptions.d.ts` in ioredis 6.1.0), which are the knobs needed to fail fast.
 - `redis` (node-redis): another client for the same server. Not tried here.
 
 Caller address:
 
 - Read `x-forwarded-for`: any caller can set it, so one caller can use many rate limit buckets. Rejected.
-- Next.js route handlers do not expose the socket address (checked in `node_modules/next/dist/server`: only a header is filled in, and only when the caller did not send one).
+- Next.js route handlers do not expose the socket address (in next 16.4.6, `node_modules/next/dist/server/base-server.js` only fills in `x-forwarded-for` when the caller did not send one).
 - A small custom server (`server.mjs`) that overwrites `x-remote-address` with the socket address on every request. Chosen.
 
 ## Choice
 
-- `@elastic/elasticsearch` 8.15.3 with `maxRetries` 1 and a 3 second request timeout.
-- `ioredis` with `lazyConnect`, a 500 ms connect and command timeout, and one retry per request. Every Redis call is wrapped in a try block in the cache and rate limit code, so a failure skips the cache or lets the request pass.
-- `server.mjs` starts Next.js and sets `x-remote-address`. `npm run dev` and `npm run start` use it. Without it the route reads the value `unknown`, so all callers share one bucket.
+- `@elastic/elasticsearch` 8.15.3 with `maxRetries` 0, a 3 second request timeout and a 2 second search timeout in the query body. One request waits at most about 4.5 seconds in the worst case: rate limit, cache read, search and cache write, with Redis at 0.5 seconds each and Elasticsearch at 3 seconds.
+- `ioredis` with `lazyConnect`, a 500 ms connect and command timeout, and one retry per request. Every Redis call is wrapped in a try block in the cache and rate limit code, so a failure skips the cache. The rate limit fails open: when Redis is down, no request is limited.
+- `server.mjs` starts Next.js and sets `x-remote-address`. `npm run dev` and `npm run start` use it. The route accepts the header only when it is an IP address (`net.isIP`). Anything else, or no header, counts as `unknown`, so those callers share one bucket.
 - Connection errors, timeouts and 502, 503, 504 answers from Elasticsearch become the 503 `search_unavailable` answer. Other errors become 500 `internal` with no detail in the body.
 - The cache expires after 30 seconds. A longer expiry means staler results after a reload of the index; a shorter one means fewer hits.
 - A fixed window counter in Redis (`INCR` plus `EXPIRE ... NX` in one transaction). A caller can send up to twice the limit across a window boundary. A sliding window avoids that and is not built.
 
 ## Consequences
 
-- `server.mjs` is outside the Next.js defaults, so hosting that runs `next start` itself shares one rate limit bucket. The integration test `tests/integration/server.test.ts` checks the limit with spoofed headers against the real server.
+- `server.mjs` is outside the Next.js defaults. Hosting that runs `next start` itself, or a reverse proxy in front of `server.mjs`, puts all callers in one bucket (the proxy address). The integration test `tests/integration/server.test.ts` checks the limit with spoofed headers against the real server.
 - The 503, fail open and cache hit behavior are checked by `tests/integration/search.test.ts` against real services.
 - The Redis and Elasticsearch calls sit in `src/lib/search/services.ts`. All other search code takes them as plain functions, so unit tests use fakes.

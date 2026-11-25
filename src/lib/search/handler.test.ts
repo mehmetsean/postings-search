@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { remoteAddress } from "./address";
 import { handleSearch, isUnavailable, type Deps } from "./handler";
 import type { EsResponse } from "./mapper";
 
@@ -119,6 +120,20 @@ describe("handleSearch success", () => {
     expect((await response.json()).cached).toBe(false);
   });
 
+  it("treats valid JSON of the wrong shape as a miss", async () => {
+    for (const raw of ["{}", "null", "[]", "5", '{"total":"1","hits":[],"facets":{}}', '{"total":1,"hits":{},"facets":{}}', '{"total":1,"hits":[]}', '{"total":1,"hits":[],"facets":null}']) {
+      const deps = fake({
+        async cacheGet() {
+          return raw;
+        },
+      });
+      const response = await handleSearch(get("q=a"), deps);
+      expect(response.status).toBe(200);
+      expect((await response.json()).cached).toBe(false);
+      expect(deps.bodies).toHaveLength(1);
+    }
+  });
+
   it("treats a broken cache value as a miss", async () => {
     const deps = fake({
       async cacheGet() {
@@ -177,6 +192,27 @@ describe("handleSearch errors", () => {
       message: "Search is not available",
       field: "",
     });
+  });
+
+  it("answers 500 when the index is missing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const missing = Object.assign(new Error("index_not_found_exception"), { name: "ResponseError", statusCode: 404 });
+    const deps = fake({
+      async search() {
+        throw missing;
+      },
+    });
+    const response = await handleSearch(get(""), deps);
+    expect(response.status).toBe(500);
+    expect((await response.json()).error.code).toBe("internal");
+  });
+
+  it("shares one bucket for callers with a spoofed address header", async () => {
+    const deps = fake({ remoteAddress });
+    const spoofed = (i: number) =>
+      new Request("http://localhost/api/search", { headers: { "x-remote-address": `not-an-ip-${i}`, "x-forwarded-for": `1.1.1.${i}` } });
+    for (let i = 0; i < 60; i += 1) expect((await handleSearch(spoofed(i), deps)).status).toBe(200);
+    expect((await handleSearch(spoofed(61), deps)).status).toBe(429);
   });
 
   it("answers 500 with no stack in the body for anything else", async () => {

@@ -64,10 +64,15 @@ function oneOf<T extends string>(input: URLSearchParams, field: string, list: re
   return found;
 }
 
+function noControl(field: string, raw: string): void {
+  if (/\p{Cc}/u.test(raw)) fail(field, "must not contain control characters");
+}
+
 function text(input: URLSearchParams, field: string, min: number, max: number): string | undefined {
   const raw = input.get(field);
   if (raw === null) return undefined;
-  const value = raw.trim();
+  noControl(field, raw);
+  const value = raw.trim().replace(/\s+/g, " ").toLowerCase();
   if (value.length < min || value.length > max) fail(field, `must be ${min} to ${max} characters`);
   return value;
 }
@@ -75,6 +80,7 @@ function text(input: URLSearchParams, field: string, min: number, max: number): 
 function skillList(input: URLSearchParams): string[] {
   const raw = input.get("skills");
   if (raw === null) return [];
+  noControl("skills", raw);
   const items = raw.split(",").map((item) => item.trim().toLowerCase());
   if (items.length > 10) fail("skills", "must have at most 10 items");
   if (items.some((item) => item.length < 1 || item.length > 40)) fail("skills", "items must be 1 to 40 characters");
@@ -115,7 +121,7 @@ export function parseParams(input: URLSearchParams): ParseResult {
   try {
     return { ok: true, params: build(input) };
   } catch (error) {
-    if (error instanceof FieldError) return { ok: false, field: error.field, message: error.message };
-    throw error;
+    const e = error as FieldError;
+    return { ok: false, field: e.field, message: e.message };
   }
 }

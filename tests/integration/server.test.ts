@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Services } from "../../src/lib/search/services";
 import { enabled, esUrl, loadFixtureInto, openServices, redisUrl } from "./setup";
 
-const port = 3201;
+const port = Number(process.env.TEST_PORT ?? 3201);
 const base = `http://127.0.0.1:${port}/api/search`;
 
 function waitReady(child: ChildProcess): Promise<void> {
@@ -54,6 +54,11 @@ describe.skipIf(!enabled)("the real server", () => {
     expect(response.status).toBe(200);
     expect(body.total).toBe(2);
   }, 120000);
+
+  it("answers 405 for a method other than GET", async () => {
+    expect((await fetch(base, { method: "POST", body: "{}" })).status).toBe(405);
+    expect((await fetch(base, { method: "DELETE" })).status).toBe(405);
+  });
 
   it("answers 400 for an unknown parameter", async () => {
     const response = await fetch(`${base}?nope=1`);

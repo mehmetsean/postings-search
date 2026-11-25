@@ -1,5 +1,6 @@
 import { Client } from "@elastic/elasticsearch";
 import Redis from "ioredis";
+import { remoteAddress } from "./address";
 import type { Deps } from "./handler";
 import { defaultIndex } from "./mapping";
 
@@ -13,10 +14,6 @@ export function configFromEnv(): Config {
     redisUrl: process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
     index: process.env.ES_INDEX ?? defaultIndex,
   };
-}
-
-export function remoteAddress(request: Request): string {
-  return request.headers.get("x-remote-address") ?? "unknown";
 }
 
 function makeRedis(url: string): Redis {
@@ -34,14 +31,14 @@ async function ready(redis: Redis): Promise<void> {
 }
 
 export function createServices(config: Config): Services {
-  const es = new Client({ node: config.esUrl, maxRetries: 1, requestTimeout: 3000 });
+  const es = new Client({ node: config.esUrl, maxRetries: 0, requestTimeout: 3000 });
   const redis = makeRedis(config.redisUrl);
   redis.on("error", () => undefined);
   const deps: Deps = {
     now: () => Date.now(),
     remoteAddress,
     async search(body) {
-      const result = await es.search({ index: config.index, ...body });
+      const result = await es.search({ index: config.index, ...body, timeout: "2s" });
       return result as unknown as Awaited<ReturnType<Deps["search"]>>;
     },
     async cacheGet(key) {

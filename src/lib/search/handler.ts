@@ -25,10 +25,16 @@ function fail(status: number, code: string, message: string, field?: string, hea
   return Response.json(body, { status, headers: { "cache-control": "no-store", ...headers } });
 }
 
+function checkShape(value: unknown): SearchResponse | null {
+  const v = value as Partial<SearchResponse> | null;
+  const ok = typeof v?.total === "number" && Array.isArray(v.hits) && typeof v.facets === "object" && v.facets !== null;
+  return ok ? (value as SearchResponse) : null;
+}
+
 async function fromCache(deps: Deps, key: string): Promise<SearchResponse | null> {
   try {
     const raw = await deps.cacheGet(key);
-    return raw === null ? null : (JSON.parse(raw) as SearchResponse);
+    return raw === null ? null : checkShape(JSON.parse(raw));
   } catch {
     return null;
   }

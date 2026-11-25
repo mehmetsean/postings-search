@@ -30,8 +30,8 @@ export function parseBulk(text: string, index: string): BulkEntry[] {
   const seen = new Set<string>();
   const entries: BulkEntry[] = [];
   for (let i = 0; i < lines.length; i += 2) {
-    checkAction(parseLine(lines[i] ?? "", i + 1), i + 1);
-    const posting = parsePosting(parseLine(lines[i + 1] ?? "", i + 2), `Bulk line ${i + 2}`);
+    checkAction(parseLine(lines[i] as string, i + 1), i + 1);
+    const posting = parsePosting(parseLine(lines[i + 1] as string, i + 2), `Bulk line ${i + 2}`);
     if (seen.has(posting.id)) throw new Error(`Bulk line ${i + 2}, field id: Duplicate id`);
     seen.add(posting.id);
     entries.push({ index, posting });

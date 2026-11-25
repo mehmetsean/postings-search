@@ -9,6 +9,10 @@ export const redisUrl = process.env.REDIS_URL ?? "redis://127.0.0.1:6379/1";
 export const enabled = esUrl !== undefined && esUrl !== "";
 export const fixedNow = Date.parse("2026-11-16T12:00:00Z");
 
+if (enabled && !redisUrl.endsWith("/1")) {
+  throw new Error("REDIS_URL must end in /1: the tests empty that database");
+}
+
 if (!enabled) {
   console.warn("Integration tests skipped: ES_URL is not set. Run npm run services:up, then npm run check.");
 }

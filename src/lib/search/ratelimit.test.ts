@@ -43,6 +43,15 @@ describe("checkRate", () => {
     expect(counter.counts.size).toBe(2);
   });
 
+  it("allows 60 requests in each of two windows around the boundary", async () => {
+    const counter = fakeCounter();
+    const windowStart = Math.floor(start / 60000) * 60000;
+    for (let i = 0; i < 60; i += 1) expect((await checkRate(counter, "a", windowStart + 59999)).allowed).toBe(true);
+    for (let i = 0; i < 60; i += 1) expect((await checkRate(counter, "a", windowStart + 60000)).allowed).toBe(true);
+    expect((await checkRate(counter, "a", windowStart + 59999)).allowed).toBe(false);
+    expect((await checkRate(counter, "a", windowStart + 60000)).allowed).toBe(false);
+  });
+
   it("keeps the same window on the first millisecond", async () => {
     const counter = fakeCounter();
     const windowStart = Math.floor(start / 60000) * 60000;

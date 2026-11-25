@@ -50,6 +50,27 @@ describe.skipIf(!enabled)("search against Elasticsearch and Redis", () => {
       expect((await ids(deps, "q=forecasting")).sort()).toEqual(["fx-0004", "fx-0016"]);
     });
 
+    it("does not stem: only the exact word form matches", async () => {
+      expect((await json(deps, "q=engineers")).total).toBe(0);
+      expect((await ids(deps, "q=engineer")).sort()).toEqual(["fx-0002", "fx-0006", "fx-0008", "fx-0013", "fx-0020", "fx-0021", "fx-0022"]);
+    });
+
+    it("ranks title hits before a description-only hit", async () => {
+      const found = await ids(deps, "q=data&pageSize=50");
+      const descriptionOnly = found.indexOf("fx-0003");
+      expect(descriptionOnly).toBeGreaterThan(0);
+      for (const titleHit of ["fx-0002", "fx-0010", "fx-0012", "fx-0016", "fx-0018", "fx-0020", "fx-0024"]) {
+        expect(found.indexOf(titleHit)).toBeGreaterThanOrEqual(0);
+        expect(found.indexOf(titleHit)).toBeLessThan(descriptionOnly);
+      }
+    });
+
+    it("gives the README example result", async () => {
+      const body = await json(deps, "q=dbt&remote=remote&pageSize=2");
+      expect(body.total).toBe(2);
+      expect(body.hits.map((h) => h.id.slice(0, 7)).sort()).toEqual(["fx-0002", "fx-0013"]);
+    });
+
     it("finds a word in title and skills together", async () => {
       expect((await ids(deps, "q=bi&pageSize=10")).sort()).toEqual(["fx-0001", "fx-0003", "fx-0009", "fx-0012", "fx-0022"]);
     });
@@ -259,6 +280,17 @@ describe.skipIf(!enabled)("search against Elasticsearch and Redis", () => {
         expect(Date.now() - started).toBeLessThan(10000);
       } finally {
         await broken.close();
+      }
+    });
+
+    it("answers 500 when the index does not exist", async () => {
+      const missing = openServices("postings-test-no-such-index");
+      try {
+        const response = await get(withClock(missing, "10.0.0.4"), "q=dbt");
+        expect(response.status).toBe(500);
+        expect(((await response.json()) as { error: { code: string } }).error.code).toBe("internal");
+      } finally {
+        await missing.close();
       }
     });
 
