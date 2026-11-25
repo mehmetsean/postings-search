@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { parseParams } from "../search/params";
-import { apiQuery, emptyState, readState, stateToQuery, withChange, pageSize, type UiState } from "./state";
+import { apiQuery, emptyState, readSalary, readState, stateToQuery, withChange, pageSize, type UiState } from "./state";
 
 const base: UiState = emptyState;
 
@@ -141,5 +141,30 @@ describe("properties", () => {
       }),
       { numRuns: 300 },
     );
+  });
+});
+
+describe("readSalary", () => {
+  it("reads two numbers", () => {
+    expect(readSalary("50000", "90000")).toEqual({ ok: true, salaryMin: 50000, salaryMax: 90000 });
+  });
+
+  it("treats empty text as no limit", () => {
+    expect(readSalary("", " ")).toEqual({ ok: true, salaryMin: undefined, salaryMax: undefined });
+  });
+
+  it("accepts equal numbers and the top of the range", () => {
+    expect(readSalary("0", "0").ok).toBe(true);
+    expect(readSalary("10000000", "10000000").ok).toBe(true);
+  });
+
+  it.each([
+    ["abc", "", "Minimum salary must be a whole number from 0 to 10000000"],
+    ["", "-5", "Maximum salary must be a whole number from 0 to 10000000"],
+    ["1.5", "", "Minimum salary must be a whole number from 0 to 10000000"],
+    ["", "10000001", "Maximum salary must be a whole number from 0 to 10000000"],
+    ["90000", "50000", "Maximum salary must not be below minimum salary"],
+  ])("rejects %j and %j", (min, max, message) => {
+    expect(readSalary(min, max)).toEqual({ ok: false, message });
   });
 });

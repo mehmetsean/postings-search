@@ -38,9 +38,13 @@ function readSkills(raw: string | null): string[] {
   return [...new Set(items)].sort().slice(0, 10);
 }
 
+export function normalizeQ(raw: string): string {
+  return raw.replace(control, "").replace(/\s+/g, " ").trim().slice(0, 200).trim();
+}
+
 export function readState(search: string): UiState {
   const input = new URLSearchParams(search);
-  const q = (input.get("q") ?? "").replace(control, "").replace(/\s+/g, " ").trim().slice(0, 200).trim();
+  const q = normalizeQ(input.get("q") ?? "");
   const salaryMin = whole(input.get("salaryMin"), 0, 10000000);
   let salaryMax = whole(input.get("salaryMax"), 0, 10000000);
   if (salaryMin !== undefined && salaryMax !== undefined && salaryMax < salaryMin) salaryMax = undefined;
@@ -78,4 +82,25 @@ export function withChange(state: UiState, patch: Partial<UiState>): UiState {
 export function apiQuery(state: UiState): string {
   const base = stateToQuery(state);
   return `${base}${base === "" ? "" : "&"}pageSize=${pageSize}`;
+}
+
+export type SalaryResult =
+  | { ok: true; salaryMin: number | undefined; salaryMax: number | undefined }
+  | { ok: false; message: string };
+
+export function readSalary(minText: string, maxText: string): SalaryResult {
+  const parts = [
+    { name: "Minimum", text: minText.trim() },
+    { name: "Maximum", text: maxText.trim() },
+  ].map((part) => ({ ...part, value: part.text === "" ? undefined : whole(part.text, 0, 10000000) }));
+  for (const part of parts) {
+    if (part.text !== "" && part.value === undefined) {
+      return { ok: false, message: `${part.name} salary must be a whole number from 0 to 10000000` };
+    }
+  }
+  const [min, max] = parts;
+  if (min?.value !== undefined && max?.value !== undefined && max.value < min.value) {
+    return { ok: false, message: "Maximum salary must not be below minimum salary" };
+  }
+  return { ok: true, salaryMin: min?.value, salaryMax: max?.value };
 }
