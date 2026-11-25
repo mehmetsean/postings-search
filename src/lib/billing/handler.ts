@@ -9,18 +9,36 @@ function reply(status: number, body: Record<string, string | boolean>): Response
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
-async function readBody(request: Request): Promise<Uint8Array | null> {
-  const length = Number(request.headers.get("content-length") ?? 0);
-  if (length > maxBody) return null;
-  const bytes = new Uint8Array(await request.arrayBuffer());
-  return bytes.byteLength > maxBody ? null : bytes;
+type Body = { bytes: Uint8Array } | { status: 400 | 413 };
+
+async function readBody(request: Request): Promise<Body> {
+  const length = request.headers.get("content-length");
+  if (length !== null && !/^[0-9]{1,15}$/.test(length)) return { status: 400 };
+  if (Number(length ?? 0) > maxBody) return { status: 413 };
+  const reader = request.body?.getReader();
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  while (reader !== undefined) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.byteLength;
+    if (total > maxBody) {
+      await reader.cancel();
+      return { status: 413 };
+    }
+    chunks.push(value);
+  }
+  return { bytes: new Uint8Array(Buffer.concat(chunks)) };
 }
 
 export async function handleWebhook(request: Request, deps: WebhookDeps): Promise<Response> {
   const body = await readBody(request);
-  if (body === null) return reply(413, { error: "too_large" });
-  const checked = verifyWebhook(body, request.headers.get("stripe-signature"), deps.secret, deps.now());
-  if (!checked.ok) return reply(400, { error: "bad_signature", reason: checked.reason });
+  if ("status" in body) return reply(body.status, { error: body.status === 413 ? "too_large" : "bad_length" });
+  const checked = verifyWebhook(body.bytes, request.headers.get("stripe-signature"), deps.secret, deps.now());
+  if (!checked.ok) {
+    console.error("Billing webhook rejected:", checked.reason);
+    return reply(400, { error: "bad_signature" });
+  }
   const action = mapEvent(checked.event);
   if (action.kind === "invalid") return reply(400, { error: "bad_event" });
   if (action.kind === "ignore") return reply(200, { received: true, result: "ignored" });
@@ -37,6 +55,7 @@ export type CheckoutInput = { uid: string; origin: string; priceId: string };
 
 export type CheckoutDeps = {
   priceId: string;
+  origin: string;
   verifyToken: (token: string) => Promise<string>;
   createSession: (input: CheckoutInput) => Promise<string>;
 };
@@ -53,7 +72,7 @@ export async function handleCheckout(request: Request, deps: CheckoutDeps): Prom
     return reply(401, { error: "sign_in" });
   }
   try {
-    const id = await withTimeout(deps.createSession({ uid, origin: new URL(request.url).origin, priceId: deps.priceId }));
+    const id = await withTimeout(deps.createSession({ uid, origin: deps.origin, priceId: deps.priceId }));
     if (!sessionId.test(id)) return reply(502, { error: "checkout_unavailable" });
     return reply(200, { url: `/alerts?checkout=success&session=${id}` });
   } catch (error) {

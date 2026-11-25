@@ -97,10 +97,31 @@ describe.skipIf(emulator === undefined)("billing webhook on the emulators", () =
     const old = buildEvent("checkout.session.completed", uid, eventId());
     const response = await sendSigned(old, Date.now() - 301000);
     expect(response.status).toBe(400);
-    expect(await response.json()).toEqual({ error: "bad_signature", reason: "too old" });
+    expect(await response.text()).toBe('{"error":"bad_signature"}');
     expect(await flag(uid)).toBeUndefined();
     expect((await sendSigned(old, Date.now() - 299000)).status).toBe(200);
     expect(await flag(uid)).toBe(true);
+  });
+
+  it("answers 400 for a signature more than 300 seconds in the future, and accepts one 299 seconds ahead", async () => {
+    const event = buildEvent("checkout.session.completed", uid, eventId());
+    const response = await sendSigned(event, Date.now() + 301000);
+    expect(response.status).toBe(400);
+    expect(await response.text()).toBe('{"error":"bad_signature"}');
+    expect(await flag(uid)).toBeUndefined();
+    expect((await sendSigned(event, Date.now() + 299000)).status).toBe(200);
+  });
+
+  it("keeps the flag off when an older completed event arrives after a newer deleted one", async () => {
+    const newer = { ...buildEvent("customer.subscription.deleted", uid, eventId()), created: 1790000200 };
+    const olderId = eventId();
+    const older = { ...buildEvent("checkout.session.completed", uid, olderId), created: 1790000100 };
+    expect(await (await sendSigned(newer)).json()).toEqual({ received: true, result: "applied" });
+    expect(await flag(uid)).toBe(false);
+    expect(await (await sendSigned(older)).json()).toEqual({ received: true, result: "stale" });
+    expect(await flag(uid)).toBe(false);
+    expect(await logged(olderId)).toBe(true);
+    expect((await db().doc(`billingState/${uid}`).get()).data()).toEqual({ lastCreated: 1790000200 });
   });
 
   it("answers 413 for a body over the limit, also when it is signed", async () => {
@@ -115,10 +136,17 @@ describe.skipIf(emulator === undefined)("billing webhook on the emulators", () =
     expect(await (await sendSigned(live)).json()).toEqual({ received: true, result: "ignored" });
     const odd = buildEvent("checkout.session.completed", "a/b", eventId());
     expect(await (await sendSigned(odd)).json()).toEqual({ received: true, result: "ignored" });
-    const other = buildEvent("invoice.paid", uid, eventId());
-    expect(await (await sendSigned(other)).json()).toEqual({ received: true, result: "ignored" });
     expect(await flag(uid)).toBeUndefined();
     expect(await logged(liveId)).toBe(false);
+  });
+
+  it("ignores a signed invoice.paid event and writes nothing", async () => {
+    const id = eventId();
+    const response = await sendSigned(buildEvent("invoice.paid", uid, id));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ received: true, result: "ignored" });
+    expect(await flag(uid)).toBeUndefined();
+    expect(await logged(id)).toBe(false);
   });
 
   it("answers 405 with Allow POST for every other method, on both routes", async () => {

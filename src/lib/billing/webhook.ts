@@ -13,7 +13,7 @@ export function verifyWebhook(body: Uint8Array, header: string | null, secret: s
     if (stamp !== null && Number(stamp[1]) * 1000 - nowMs > toleranceSeconds * 1000) return { ok: false, reason: "in the future" };
     return { ok: true, event };
   } catch (error) {
-    const message = error instanceof Error ? error.message : "";
+    const message = String(error);
     return { ok: false, reason: message.includes("tolerance zone") ? "too old" : "bad signature" };
   }
 }

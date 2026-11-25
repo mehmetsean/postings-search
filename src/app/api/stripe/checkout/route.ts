@@ -1,21 +1,11 @@
 import { handleCheckout } from "@/lib/billing/handler";
+import { notAllowed, run } from "@/lib/billing/route";
 import { checkoutDeps } from "@/lib/billing/services";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export async function POST(request: Request): Promise<Response> {
-  try {
-    return await handleCheckout(request, checkoutDeps());
-  } catch (error) {
-    console.error("Billing setup failed:", error instanceof Error ? error.message : "unknown");
-    return Response.json({ error: "internal" }, { status: 500 });
-  }
-}
-
-function notAllowed(): Response {
-  return new Response(null, { status: 405, headers: { allow: "POST" } });
-}
+export const POST = (request: Request): Promise<Response> => run(() => handleCheckout(request, checkoutDeps()));
 
 export const GET = notAllowed;
 export const HEAD = notAllowed;

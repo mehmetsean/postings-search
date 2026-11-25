@@ -26,7 +26,6 @@ export function AlertsPanel() {
   }, [waiting]);
 
   async function upgrade() {
-    if (busy) return;
     setBusy(true);
     setMessage("");
     const token = await account.getToken();

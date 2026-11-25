@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { configFromEnv, readBillingConfig } from "./config";
+import { checkoutWaitMs } from "./client";
+import { waitMs } from "../accounts/timeout";
+import { configFromEnv, readBillingConfig, stripeClientOptions } from "./config";
 
 describe("readBillingConfig", () => {
   it("uses the local defaults", () => {
-    expect(readBillingConfig({})).toEqual({ stripePort: 12111, secretKey: "sk_test_local", webhookSecret: "whsec_local", priceId: "price_demo_alerts" });
+    expect(readBillingConfig({})).toEqual({ stripePort: 12111, secretKey: "sk_test_local", webhookSecret: "whsec_local", priceId: "price_demo_alerts", origin: "http://127.0.0.1:3000" });
   });
 
   it("treats empty values as unset", () => {
@@ -12,7 +14,7 @@ describe("readBillingConfig", () => {
 
   it("reads a port, a longer local key and a price id", () => {
     const config = readBillingConfig({ port: "22111", key: "sk_test_local_ci", secret: "whsec_local_ci", price: "price_x" });
-    expect(config).toEqual({ stripePort: 22111, secretKey: "sk_test_local_ci", webhookSecret: "whsec_local_ci", priceId: "price_x" });
+    expect(config).toEqual({ stripePort: 22111, secretKey: "sk_test_local_ci", webhookSecret: "whsec_local_ci", priceId: "price_x", origin: "http://127.0.0.1:3000" });
   });
 
   it("rejects a port that is 0, has a leading zero, is too big or is not a number", () => {
@@ -41,5 +43,31 @@ describe("readBillingConfig", () => {
 describe("configFromEnv", () => {
   it("maps the four variables", () => {
     expect(configFromEnv({ STRIPE_MOCK_PORT: "5", STRIPE_PRICE_ID: "price_a" })).toMatchObject({ stripePort: 5, priceId: "price_a" });
+  });
+});
+
+describe("APP_ORIGIN", () => {
+  it("accepts a local http origin with a port", () => {
+    expect(readBillingConfig({ origin: "http://localhost:3100" }).origin).toBe("http://localhost:3100");
+    expect(readBillingConfig({ origin: "http://127.0.0.1:65535" }).origin).toBe("http://127.0.0.1:65535");
+    expect(readBillingConfig({ origin: "" }).origin).toBe("http://127.0.0.1:3000");
+    expect(configFromEnv({ APP_ORIGIN: "http://localhost:3100" }).origin).toBe("http://localhost:3100");
+  });
+
+  it("rejects anything else", () => {
+    for (const origin of ["https://127.0.0.1:3000", "http://example.com:3000", "http://127.0.0.1", "http://127.0.0.1:0", "http://127.0.0.1:03000", "http://127.0.0.1:65536", "http://127.0.0.1:3000/", "http://127.0.0.1.evil.example:3000", "http://user@127.0.0.1:3000"]) {
+      expect(() => readBillingConfig({ origin })).toThrow("APP_ORIGIN must be http://127.0.0.1 or http://localhost with a port");
+    }
+  });
+});
+
+describe("stripeClientOptions", () => {
+  it("points at the local port with no retries and a 5 second limit", () => {
+    expect(stripeClientOptions(readBillingConfig({ port: "22111" }))).toEqual({ host: "127.0.0.1", port: 22111, protocol: "http", timeout: 5000, maxNetworkRetries: 0 });
+  });
+
+  it("keeps the server steps (token check, then session) inside the page wait", () => {
+    const options = stripeClientOptions(readBillingConfig({}));
+    expect(waitMs + options.timeout).toBeLessThan(checkoutWaitMs);
   });
 });

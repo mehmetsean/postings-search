@@ -3,7 +3,7 @@ import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
 import Stripe from "stripe";
 import { projectId } from "../accounts/model";
-import { configFromEnv } from "./config";
+import { configFromEnv, stripeClientOptions } from "./config";
 import { assertLocalAdmin } from "./guard";
 import type { CheckoutDeps, WebhookDeps } from "./handler";
 import type { Db } from "./record";
@@ -21,15 +21,10 @@ export function webhookDeps(): WebhookDeps {
 
 export function checkoutDeps(): CheckoutDeps {
   const config = configFromEnv(process.env);
-  const stripe = new Stripe(config.secretKey, {
-    host: "127.0.0.1",
-    port: config.stripePort,
-    protocol: "http",
-    timeout: 5000,
-    maxNetworkRetries: 0,
-  });
+  const stripe = new Stripe(config.secretKey, stripeClientOptions(config));
   return {
     priceId: config.priceId,
+    origin: config.origin,
     verifyToken: async (token) => (await getAuth(adminApp()).verifyIdToken(token)).uid,
     createSession: async ({ uid, origin, priceId }) => {
       const session = await stripe.checkout.sessions.create({

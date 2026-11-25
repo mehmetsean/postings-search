@@ -50,6 +50,14 @@ service cloud.firestore {
       allow create: if owner(uid) && slot.matches('^s([1-9]|1[0-9]|20)$') && validSearch();
     }
 
+    match /billingEvents/{eventId} {
+      allow read, write: if false;
+    }
+
+    match /billingState/{uid} {
+      allow read, write: if false;
+    }
+
     match /users/{uid}/entitlements/alerts {
       allow read: if owner(uid);
       allow write: if false;

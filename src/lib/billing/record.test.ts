@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Action } from "./events";
-import { applyAction, eventPath, type Db, type Tx } from "./record";
+import { applyAction, eventPath, statePath, type Db, type Tx } from "./record";
 
 type Set = Extract<Action, { kind: "set" }>;
 
@@ -11,7 +11,7 @@ function memory(failAt?: string) {
     runTransaction: async (job) => {
       const writes = new Map<string, unknown>();
       const tx: Tx = {
-        get: async (ref) => ({ exists: store.has(ref as string) }),
+        get: async (ref) => ({ exists: store.has(ref as string), data: () => store.get(ref as string) }),
         set: (ref, data) => {
           if (ref === failAt) throw new Error("write failed");
           writes.set(ref as string, data);
@@ -64,5 +64,37 @@ describe("applyAction", () => {
     const { db, store } = memory();
     await expect(applyAction(db, { ...on, uid: "a/b" }, now)).rejects.toThrow("Invalid uid");
     expect(store.size).toBe(0);
+  });
+
+  it("keeps the flag when an older event arrives after a newer one, and still records the event id", async () => {
+    const { db, store } = memory();
+    expect(await applyAction(db, off, now)).toBe("applied");
+    expect(await applyAction(db, { ...on, created: 5 }, now)).toBe("stale");
+    expect((store.get("users/alice1/entitlements/alerts") as { active: boolean }).active).toBe(false);
+    expect(store.get(statePath("alice1"))).toEqual({ lastCreated: 6 });
+    expect(store.get(eventPath("evt_a"))).toMatchObject({ created: 5 });
+    expect(await applyAction(db, { ...on, created: 5 }, now)).toBe("duplicate");
+  });
+
+  it("applies an event with the same created time as the last one, in arrival order", async () => {
+    const { db, store } = memory();
+    await applyAction(db, off, now);
+    expect(await applyAction(db, { ...on, created: 6 }, now)).toBe("applied");
+    expect((store.get("users/alice1/entitlements/alerts") as { active: boolean }).active).toBe(true);
+  });
+
+  it("keeps the last time per user, not for everyone", async () => {
+    const { db, store } = memory();
+    await applyAction(db, off, now);
+    expect(await applyAction(db, { ...on, uid: "bob2", created: 1 }, now)).toBe("applied");
+    expect((store.get("users/bob2/entitlements/alerts") as { active: boolean }).active).toBe(true);
+  });
+
+  it("treats a state document of the wrong shape as no state", async () => {
+    for (const bad of [{}, { lastCreated: "9" }, { lastCreated: null }, "x"]) {
+      const { db, store } = memory();
+      store.set(statePath("alice1"), bad);
+      expect(await applyAction(db, on, now)).toBe("applied");
+    }
   });
 });

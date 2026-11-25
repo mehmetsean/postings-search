@@ -380,6 +380,17 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
       }
     });
 
+    it("denies every client read and write of the per-user state document", async () => {
+      const state = "billingState/alice";
+      await seed(state, { lastCreated: 1 });
+      for (const db of [alice(), bob(), anon()]) {
+        await assertFails(db.doc(state).get());
+        await assertFails(db.doc(state).set({ lastCreated: 2 }));
+        await assertFails(db.doc(state).delete());
+        await assertFails(db.collection("billingState").get());
+      }
+    });
+
     it("lets the Admin SDK write an event document", async () => {
       const admin = getApps()[0] ?? initializeApp({ projectId: project });
       await getFirestore(admin).doc("billingEvents/evt_2").set(event);

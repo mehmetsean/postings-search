@@ -15,7 +15,7 @@ function memory() {
     runTransaction: async (job) => {
       const writes = new Map<string, unknown>();
       const tx: Tx = {
-        get: async (ref) => ({ exists: store.has(ref as string) }),
+        get: async (ref) => ({ exists: store.has(ref as string), data: () => store.get(ref as string) }),
         set: (ref, data) => void writes.set(ref as string, data),
       };
       const result = await job(tx);
@@ -60,7 +60,8 @@ describe("handleWebhook", () => {
     expect(store.get(`users/${uid}/entitlements/alerts`)).toMatchObject({ active: false });
   });
 
-  it("answers 400 for a missing, wrong, old or future signature", async () => {
+  it("answers 400 with no reason for a missing, wrong, old or future signature, and logs the reason without the body", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const { db, store } = memory();
     const event = buildEvent("checkout.session.completed", uid, "evt_h4");
     const body = JSON.stringify(event);
@@ -73,9 +74,12 @@ describe("handleWebhook", () => {
     for (const [header, reason] of cases) {
       const response = await handleWebhook(post(body, header), webhookDeps(db));
       expect(response.status).toBe(400);
-      expect(await response.json()).toEqual({ error: "bad_signature", reason });
+      expect(await response.text()).toBe('{"error":"bad_signature"}');
+      expect(spy).toHaveBeenLastCalledWith("Billing webhook rejected:", reason);
     }
+    expect(JSON.stringify(spy.mock.calls)).not.toContain("evt_h4");
     expect(store.size).toBe(0);
+    spy.mockRestore();
   });
 
   it("answers 413 for a body over the limit, by header and by size", async () => {
@@ -88,6 +92,40 @@ describe("handleWebhook", () => {
     const exact = "x".repeat(maxBody);
     const atLimit = await handleWebhook(post(exact, signBody(exact, secret, now)), webhookDeps(db));
     expect(atLimit.status).toBe(400);
+  });
+
+  it("answers 413 for a stream with no Content-Length as soon as it passes the limit, without reading all of it", async () => {
+    const { db } = memory();
+    let pulls = 0;
+    const chunk = new Uint8Array(maxBody / 4);
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        pulls += 1;
+        if (pulls > 1000) controller.close();
+        else controller.enqueue(chunk);
+      },
+    });
+    const request = new Request("http://localhost/api/stripe/webhook", { method: "POST", body, duplex: "half" } as RequestInit);
+    expect(request.headers.get("content-length")).toBeNull();
+    const response = await handleWebhook(request, webhookDeps(db));
+    expect(response.status).toBe(413);
+    expect(pulls).toBeLessThan(10);
+  });
+
+  it("answers 400 for a Content-Length that is not a plain number, and 413 for a huge one", async () => {
+    const { db } = memory();
+    for (const length of ["abc", "-1", "1e3", "", "0x10", "9".repeat(16)]) {
+      const response = await handleWebhook(post("{}", null, { "content-length": length }), webhookDeps(db));
+      expect(response.status).toBe(400);
+      expect(await response.json()).toEqual({ error: "bad_length" });
+    }
+    expect((await handleWebhook(post("{}", null, { "content-length": "9".repeat(15) }), webhookDeps(db))).status).toBe(413);
+  });
+
+  it("answers 400 for an empty body with a good length of zero", async () => {
+    const { db } = memory();
+    const response = await handleWebhook(new Request("http://localhost/api/stripe/webhook", { method: "POST" }), webhookDeps(db));
+    expect(response.status).toBe(400);
   });
 
   it("ignores a live mode event and a type it does not use, without writing", async () => {
@@ -115,6 +153,15 @@ describe("handleWebhook", () => {
     spy.mockRestore();
   });
 
+  it("logs a thrown value that is not an Error as unknown", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const db: Db = { doc: (path) => path, runTransaction: async () => Promise.reject("text") };
+    const response = await handleWebhook(signed(buildEvent("checkout.session.completed", uid, "evt_h9")), webhookDeps(db));
+    expect(response.status).toBe(500);
+    expect(spy).toHaveBeenLastCalledWith("Billing webhook failed:", "unknown");
+    spy.mockRestore();
+  });
+
   it("answers 500 when the database does not answer in time", async () => {
     vi.useFakeTimers();
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -130,6 +177,7 @@ describe("handleWebhook", () => {
 function checkoutDeps(patch: Partial<CheckoutDeps> = {}): CheckoutDeps {
   return {
     priceId: "price_demo_alerts",
+    origin: "http://127.0.0.1:3100",
     verifyToken: vi.fn(async () => uid),
     createSession: vi.fn(async () => "cs_test_abc123"),
     ...patch,
@@ -149,7 +197,14 @@ describe("handleCheckout", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ url: "/alerts?checkout=success&session=cs_test_abc123" });
     expect(deps.verifyToken).toHaveBeenCalledWith("tok1");
-    expect(deps.createSession).toHaveBeenCalledWith({ uid, origin: "http://localhost:3100", priceId: "price_demo_alerts" });
+    expect(deps.createSession).toHaveBeenCalledWith({ uid, origin: "http://127.0.0.1:3100", priceId: "price_demo_alerts" });
+  });
+
+  it("uses the configured origin and ignores the Host of the request", async () => {
+    const deps = checkoutDeps();
+    const request = new Request("http://evil.example/api/stripe/checkout", { method: "POST", headers: { authorization: "Bearer tok1", host: "evil.example" } });
+    await handleCheckout(request, deps);
+    expect(deps.createSession).toHaveBeenCalledWith({ uid, origin: "http://127.0.0.1:3100", priceId: "price_demo_alerts" });
   });
 
   it("answers 401 for a missing, malformed or rejected token, and makes no session", async () => {
@@ -171,6 +226,9 @@ describe("handleCheckout", () => {
 
   it("answers 502 when the session fails, times out or has an odd id", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const textual = checkoutDeps({ createSession: vi.fn(async () => Promise.reject("text")) });
+    expect((await handleCheckout(checkout("Bearer tok1"), textual)).status).toBe(502);
+    expect(spy).toHaveBeenLastCalledWith("Checkout failed:", "unknown");
     const failing = checkoutDeps({ createSession: vi.fn(async () => Promise.reject(new Error("down"))) });
     expect((await handleCheckout(checkout("Bearer tok1"), failing)).status).toBe(502);
     const odd = checkoutDeps({ createSession: vi.fn(async () => "x/../y") });

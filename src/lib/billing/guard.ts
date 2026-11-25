@@ -4,7 +4,7 @@ const localHosts = ["127.0.0.1", "localhost"];
 
 function checkHost(name: string, value: string | undefined): void {
   const match = /^([^:]+):([1-9][0-9]{0,4})$/.exec(value ?? "");
-  if (match === null || !localHosts.includes(match[1] ?? "") || Number(match[2]) > 65535) {
+  if (match === null || !localHosts.includes(String(match[1])) || Number(match[2]) > 65535) {
     throw new Error(`${name} must be 127.0.0.1 or localhost with a port, got ${value ?? "nothing"}`);
   }
 }
