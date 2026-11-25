@@ -1,0 +1,242 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { createDebounce, createLoader, searchDelayMs, type LoadResult } from "@/lib/ui/loader";
+import type { SearchData } from "@/lib/ui/response";
+import { apiQuery, emptyState, normalizeQ, pageSize, readState, stateToQuery, withChange, type UiState } from "@/lib/ui/state";
+import { Filters } from "./Filters";
+import { ResultItem } from "./ResultItem";
+
+type Answer = { key: string; data: SearchData | null; error: { status: number; message: string } | null };
+
+const noFacets: SearchData["facets"] = { remote: [], seniority: [], skills: [] };
+
+function activeFilters(state: UiState): number {
+  const flags = [state.remote, state.seniority, state.postedWithin, state.salaryMin, state.salaryMax];
+  return flags.filter((value) => value !== undefined).length + state.skills.length;
+}
+
+function hrefFor(state: UiState): string {
+  const query = stateToQuery(state);
+  return query === "" ? "/" : `/?${query}`;
+}
+
+function statusText(data: SearchData | null, error: boolean, loading: boolean): string {
+  if (loading) return "Loading results";
+  if (error) return "Search failed";
+  if (data === null) return "";
+  const { total, page } = data;
+  if (total === 0) return "0 postings found";
+  if (data.hits.length === 0) return `${total} ${total === 1 ? "posting" : "postings"} found`;
+  const pages = Math.ceil(total / pageSize);
+  return `${total} ${total === 1 ? "posting" : "postings"} found, page ${page} of ${pages}`;
+}
+
+export function SearchApp() {
+  const router = useRouter();
+  const search = useSearchParams().toString();
+  const state = useMemo(() => readState(search), [search]);
+  const [text, setText] = useState(state.q);
+  const [seenSearch, setSeenSearch] = useState(search);
+  const [answer, setAnswer] = useState<Answer | null>(null);
+  const [facets, setFacets] = useState(noFacets);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const query = apiQuery(state);
+  const key = `${query}#${retry}`;
+
+  if (seenSearch !== search) {
+    setSeenSearch(search);
+    if (normalizeQ(text) !== state.q) setText(state.q);
+  }
+
+  useEffect(() => {
+    const loader = createLoader(fetch, (result: LoadResult) => {
+      if (result.kind === "ok") {
+        setAnswer({ key, data: result.data, error: null });
+        setFacets(result.data.facets);
+      } else setAnswer({ key, data: null, error: { status: result.status, message: result.message } });
+    });
+    loader.load(query);
+    return () => loader.cancel();
+  }, [query, key]);
+
+  const go = useCallback(
+    (next: UiState, mode: "push" | "replace") => {
+      const href = hrefFor(next);
+      if (mode === "push") router.push(href, { scroll: false });
+      else router.replace(href, { scroll: false });
+    },
+    [router],
+  );
+
+  const typing = useMemo(
+    () =>
+      createDebounce((job: { value: string; base: UiState }) => {
+        go(withChange(job.base, { q: normalizeQ(job.value) }), "replace");
+      }, searchDelayMs),
+    [go],
+  );
+
+  const stopTyping = useCallback(() => typing.cancel(), [typing]);
+
+  useEffect(() => stopTyping, [stopTyping]);
+
+  useEffect(() => {
+    const waiting = typing.pending();
+    if (waiting !== undefined && normalizeQ(waiting.value) !== state.q) stopTyping();
+  }, [state.q, search, typing, stopTyping]);
+
+  function change(patch: Partial<UiState>) {
+    stopTyping();
+    go(withChange({ ...state, q: normalizeQ(text) }, patch), "push");
+  }
+
+  function clearAll() {
+    stopTyping();
+    setText("");
+    go(emptyState, "push");
+  }
+
+  function toStatus() {
+    document.getElementById("status")?.focus();
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    stopTyping();
+    setText("");
+    if (state.q !== "") go(withChange(state, { q: "" }), "push");
+  }
+
+  const loading = answer?.key !== key;
+  const data = answer?.data ?? null;
+  const error = loading ? null : (answer?.error ?? null);
+  const pages = data === null ? 1 : Math.max(1, Math.ceil(data.total / pageSize));
+  const from = stateToQuery(state);
+  const count = activeFilters(state);
+
+  return (
+    <>
+      <form
+        role="search"
+        className="search-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          stopTyping();
+          go(withChange(state, { q: normalizeQ(text) }), "push");
+        }}
+      >
+        <label htmlFor="q">Search postings</label>
+        <div className="search-row">
+          <input
+            id="q"
+            name="q"
+            type="text"
+            autoComplete="off"
+            maxLength={200}
+            value={text}
+            onChange={(event) => {
+              setText(event.target.value);
+              typing.call({ value: event.target.value, base: state });
+            }}
+            onKeyDown={onKeyDown}
+          />
+          <button type="submit">Search</button>
+        </div>
+      </form>
+
+      <div className="layout">
+        <section className="filters" aria-label="Filters">
+          <button
+            type="button"
+            className="filters-toggle"
+            aria-expanded={filtersOpen}
+            aria-controls="filters-panel"
+            onClick={() => setFiltersOpen(!filtersOpen)}
+          >
+            {count === 0 ? "Filters" : `Filters (${count})`}
+          </button>
+          <div id="filters-panel" className={filtersOpen ? "filters-panel open" : "filters-panel"}>
+            <Filters state={state} facets={facets} change={change} />
+          </div>
+        </section>
+
+        <section className="results" aria-label="Results" aria-busy={loading}>
+          <div className="results-head">
+            <p role="status" id="status" tabIndex={-1}>
+              {statusText(data, error !== null, loading)}
+            </p>
+            <label className="sort">
+              Sort
+              <select value={state.sort} onChange={(event) => change({ sort: event.target.value === "date" ? "date" : "relevance" })}>
+                <option value="relevance">Relevance</option>
+                <option value="date">Newest first</option>
+              </select>
+            </label>
+          </div>
+
+          {error === null ? null : (
+            <div role="alert" className="error-box">
+              <p>{error.message}</p>
+              <button type="button" onClick={() => setRetry(retry + 1)}>
+                Try again
+              </button>
+            </div>
+          )}
+
+          {data !== null && data.total > 0 && data.hits.length === 0 && !loading ? (
+            <div className="empty">
+              <p>Page {state.page} is past the last page</p>
+              <Link href={hrefFor({ ...state, page: 1 })} scroll={false} onClick={toStatus}>
+                Go to page 1
+              </Link>
+            </div>
+          ) : null}
+
+          {data !== null && data.total === 0 && !loading ? (
+            <div className="empty">
+              <p>No postings match</p>
+              <button type="button" onClick={clearAll}>
+                Clear filters
+              </button>
+            </div>
+          ) : null}
+
+          {data !== null && data.hits.length > 0 ? (
+            <ul className="result-list">
+              {data.hits.map((hit) => (
+                <ResultItem key={hit.id} hit={hit} from={from} />
+              ))}
+            </ul>
+          ) : null}
+
+          {data !== null && data.total > pageSize ? (
+            <nav aria-label="Pages" className="pager">
+              {state.page > 1 ? (
+                <Link href={hrefFor({ ...state, page: state.page - 1 })} scroll={false} rel="prev" onClick={toStatus}>
+                  Previous
+                </Link>
+              ) : (
+                <span aria-disabled="true">Previous</span>
+              )}
+              <span>
+                Page {state.page} of {pages}
+              </span>
+              {state.page < pages ? (
+                <Link href={hrefFor({ ...state, page: state.page + 1 })} scroll={false} rel="next" onClick={toStatus}>
+                  Next
+                </Link>
+              ) : (
+                <span aria-disabled="true">Next</span>
+              )}
+            </nav>
+          ) : null}
+        </section>
+      </div>
+    </>
+  );
+}

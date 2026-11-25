@@ -16,6 +16,8 @@ node -e "const p=require('./package.json');for(const s of ['dependencies','devDe
 | zod | 4.6.7 | MIT | runtime |
 | @axe-core/playwright | 4.14.1 | MPL-2.0 | dev only, not distributed |
 | @playwright/test | 1.65.1 | Apache-2.0 | dev only, not distributed |
+| @testing-library/dom | 10.4.2 | MIT | dev only, not distributed |
+| @testing-library/react | 16.3.3 | MIT | dev only, not distributed |
 | @types/node | 26.6.7 | MIT | dev only, not distributed |
 | @types/react | 19.3.1 | MIT | dev only, not distributed |
 | @types/react-dom | 19.3.0 | MIT | dev only, not distributed |
@@ -23,6 +25,7 @@ node -e "const p=require('./package.json');for(const s of ['dependencies','devDe
 | eslint | 9.39.5 | MIT | dev only, not distributed |
 | eslint-config-next | 16.4.6 | MIT | dev only, not distributed |
 | fast-check | 4.11.0 | MIT | dev only, not distributed |
+| jsdom | 31.0.1 | MIT | dev only, not distributed |
 | tsx | 4.23.15 | MIT | dev only, not distributed |
 | typescript | 6.0.3 | Apache-2.0 | dev only, not distributed |
 | vitest | 5.1.1 | MIT | dev only, not distributed |

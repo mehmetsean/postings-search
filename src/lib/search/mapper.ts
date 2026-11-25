@@ -12,7 +12,7 @@ export type EsResponse = {
   timed_out?: boolean;
   _shards?: { failed?: number };
   hits: { total: { value: number }; hits: EsHit[] };
-  aggregations?: Record<string, { buckets: EsBucket[] }>;
+  aggregations?: Record<string, { values: { buckets: EsBucket[] } }>;
 };
 
 export type Facet = { value: string; count: number };
@@ -53,7 +53,7 @@ export function mapHit(hit: EsHit): Record<string, unknown> {
 }
 
 function facet(es: EsResponse, name: string): Facet[] {
-  return (es.aggregations?.[name]?.buckets ?? []).map((b) => ({ value: b.key, count: b.doc_count }));
+  return (es.aggregations?.[name]?.values?.buckets ?? []).map((b) => ({ value: b.key, count: b.doc_count }));
 }
 
 export function toResponse(es: EsResponse, params: SearchParams, tookMs: number): SearchResponse {

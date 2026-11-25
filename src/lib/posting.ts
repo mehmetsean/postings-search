@@ -5,6 +5,8 @@ export const seniorities = ["intern", "junior", "mid", "senior", "staff", "lead"
 export const currencies = ["USD", "EUR", "GBP"] as const;
 export const sources = ["synthetic", "greenhouse", "lever", "ashby"] as const;
 
+export const idPattern = /^[a-z0-9-]{8,64}$/;
+
 const hidden = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
 
 function isBlank(value: string): boolean {
@@ -33,7 +35,7 @@ const money = z.number().int().min(0).nullable();
 
 export const postingSchema = z
   .strictObject({
-    id: z.string().regex(/^[a-z0-9-]{8,64}$/),
+    id: z.string().regex(idPattern),
     title: text(200),
     company: text(120),
     location: text(120),

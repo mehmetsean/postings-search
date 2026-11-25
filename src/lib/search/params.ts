@@ -77,6 +77,10 @@ function text(input: URLSearchParams, field: string, min: number, max: number): 
   return value;
 }
 
+function emptyQ(value: string): string {
+  return /^[\u200B-\u200D\u2060]*$/.test(value) ? "" : value;
+}
+
 function skillList(input: URLSearchParams): string[] {
   const raw = input.get("skills");
   if (raw === null) return [];
@@ -98,7 +102,7 @@ function checkKeys(input: URLSearchParams): void {
 function build(input: URLSearchParams): SearchParams {
   checkKeys(input);
   const params: SearchParams = {
-    q: text(input, "q", 0, 200) ?? "",
+    q: emptyQ(text(input, "q", 0, 200) ?? ""),
     remote: oneOf(input, "remote", remotePolicies),
     seniority: oneOf(input, "seniority", seniorities),
     location: text(input, "location", 1, 80),

@@ -1,0 +1,36 @@
+import Link from "next/link";
+import { postedLabel, remoteLabel, salaryText, seniorityLabel } from "@/lib/ui/format";
+import type { Hit } from "@/lib/ui/response";
+import { Highlighted } from "./Highlighted";
+
+export function ResultItem({ hit, from }: { hit: Hit; from: string }) {
+  const titleFragment = hit.highlights.title[0];
+  const snippet = hit.highlights.description[0];
+  const href = from === "" ? `/postings/${hit.id}` : `/postings/${hit.id}?from=${encodeURIComponent(from)}`;
+  return (
+    <li className="result">
+      <Link href={href} className="result-title">
+        {titleFragment === undefined ? hit.title : <Highlighted segments={titleFragment} />}
+      </Link>
+      <p className="result-line">
+        {hit.company}, {hit.location}
+      </p>
+      <p className="result-line">
+        <span>{remoteLabel(hit.remote)}</span>
+        <span>{seniorityLabel(hit.seniority)}</span>
+        <span>{salaryText(hit.salaryMin, hit.salaryMax, hit.currency)}</span>
+        <span>{postedLabel(hit.postedDate)}</span>
+      </p>
+      {snippet === undefined ? null : (
+        <p className="result-snippet">
+          <Highlighted segments={snippet} />
+        </p>
+      )}
+      <ul className="tags" aria-label="Skills">
+        {hit.skills.map((skill) => (
+          <li key={skill}>{skill}</li>
+        ))}
+      </ul>
+    </li>
+  );
+}

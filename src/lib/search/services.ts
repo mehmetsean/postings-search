@@ -1,18 +1,21 @@
 import { Client } from "@elastic/elasticsearch";
 import Redis from "ioredis";
 import { remoteAddress } from "./address";
+import { isMissingDoc } from "./byid";
 import type { Deps } from "./handler";
+import { fixedNowFrom } from "./clock";
 import { defaultIndex } from "./mapping";
 
-export type Config = { esUrl: string; redisUrl: string; index: string };
+export type Config = { esUrl: string; redisUrl: string; index: string; fixedNow?: number };
 
-export type Services = { deps: Deps; es: Client; redis: Redis; close: () => Promise<void> };
+export type Services = { deps: Deps; getDoc: (id: string) => Promise<unknown>; es: Client; redis: Redis; close: () => Promise<void> };
 
 export function configFromEnv(): Config {
   return {
     esUrl: process.env.ES_URL ?? "http://127.0.0.1:9200",
     redisUrl: process.env.REDIS_URL ?? "redis://127.0.0.1:6379",
     index: process.env.ES_INDEX ?? defaultIndex,
+    fixedNow: fixedNowFrom(process.env.SEARCH_NOW),
   };
 }
 
@@ -38,6 +41,7 @@ export function createServices(config: Config): Services {
   const deps: Deps = {
     index: config.index,
     now: () => Date.now(),
+    queryNow: config.fixedNow === undefined ? undefined : () => config.fixedNow as number,
     remoteAddress,
     async search(body) {
       const result = await es.search({ index: config.index, ...body, timeout: "2s" });
@@ -61,16 +65,33 @@ export function createServices(config: Config): Services {
       },
     },
   };
+  const getDoc = async (id: string): Promise<unknown> => {
+    try {
+      const result = await es.get({ index: config.index, id });
+      return result._source ?? null;
+    } catch (error) {
+      if (isMissingDoc(error)) return null;
+      throw error;
+    }
+  };
   const close = async () => {
     redis.disconnect();
     await es.close();
   };
-  return { deps, es, redis, close };
+  return { deps, getDoc, es, redis, close };
 }
 
 let shared: Services | undefined;
 
-export function sharedDeps(): Deps {
+function sharedServices(): Services {
   shared ??= createServices(configFromEnv());
-  return shared.deps;
+  return shared;
+}
+
+export function sharedDeps(): Deps {
+  return sharedServices().deps;
+}
+
+export function sharedGetDoc(): (id: string) => Promise<unknown> {
+  return sharedServices().getDoc;
 }

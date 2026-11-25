@@ -22,6 +22,7 @@ jobs:
       REDIS_PORT: "16379"
       ES_URL: http://127.0.0.1:19200
       REDIS_URL: redis://127.0.0.1:16379/1
+      E2E_PORT: "13100"
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","tuzunko-local"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
