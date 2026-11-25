@@ -2,6 +2,7 @@ import Link from "next/link";
 import { postedLabel, remoteLabel, salaryText, seniorityLabel } from "@/lib/ui/format";
 import type { Hit } from "@/lib/ui/response";
 import { Highlighted } from "./Highlighted";
+import { SaveButton } from "./SaveButton";
 
 export function ResultItem({ hit, from }: { hit: Hit; from: string }) {
   const titleFragment = hit.highlights.title[0];
@@ -31,6 +32,7 @@ export function ResultItem({ hit, from }: { hit: Hit; from: string }) {
           <li key={skill}>{skill}</li>
         ))}
       </ul>
+      <SaveButton id={hit.id} title={hit.title} company={hit.company} />
     </li>
   );
 }

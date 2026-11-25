@@ -8,6 +8,7 @@ import type { SearchData } from "@/lib/ui/response";
 import { apiQuery, emptyState, normalizeQ, pageSize, readState, stateToQuery, withChange, type UiState } from "@/lib/ui/state";
 import { Filters } from "./Filters";
 import { ResultItem } from "./ResultItem";
+import { SaveSearch } from "./SaveSearch";
 
 type Answer = { key: string; data: SearchData | null; error: { status: number; message: string } | null };
 
@@ -148,6 +149,8 @@ export function SearchApp() {
           <button type="submit">Search</button>
         </div>
       </form>
+
+      <SaveSearch search={from} />
 
       <div className="layout">
         <section className="filters" aria-label="Filters">
