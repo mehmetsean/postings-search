@@ -6,9 +6,9 @@ const maxCount = 1000000;
 const maxSeed = 4294967295;
 const spanDays = 180;
 
-type Random = { next: () => number; int: (n: number) => number; pick: <T>(list: readonly T[]) => T; chance: (p: number) => boolean };
+export type Random = { next: () => number; int: (n: number) => number; pick: <T>(list: readonly T[]) => T; chance: (p: number) => boolean };
 
-function makeRandom(seed: number): Random {
+export function makeRandom(seed: number): Random {
   let state = seed >>> 0;
   const next = () => {
     state = (state + 0x6d2b79f5) >>> 0;
@@ -37,6 +37,8 @@ const roles: Role[] = [
   { title: "Project Manager", skills: ["project management", "reporting", "wms", "leadership", "erp"], base: 90000, tasks: ["run a rollout", "track risks", "report status to sponsors"] },
   { title: "Optimization Analyst", skills: ["optimization", "python", "milp", "simulation", "sql"], base: 98000, tasks: ["model staff scheduling", "test plans with a solver", "compare scenarios"] },
 ];
+
+export const skillVocabulary: string[] = [...new Set(roles.flatMap((role) => role.skills))].sort();
 
 const places = [
   { city: "Columbus, OH", currency: "USD" }, { city: "Austin, TX", currency: "USD" }, { city: "Denver, CO", currency: "USD" },

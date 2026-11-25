@@ -28,7 +28,8 @@
     "build:static": "node scripts/build-static.mjs",
     "serve:static": "node scripts/serve-static.mjs",
     "e2e:static": "npm run build:static && playwright test --config playwright.static.config.ts",
-    "bench": "tsx scripts/bench.ts"
+    "bench": "tsx scripts/bench.ts",
+    "match-eval": "tsx scripts/match-eval.ts"
   },
   "dependencies": {
     "@elastic/elasticsearch": "8.15.3",
