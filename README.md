@@ -34,7 +34,7 @@ Accounts use only the Firebase Emulator Suite with the project id `demo-postings
 
 1. Start the services and load the index as in the quickstart.
 2. In a second terminal run `npm run emulators`. It starts Auth on port 9099 and Firestore on port 8080, with the emulator UI off.
-3. In a third terminal run `NEXT_PUBLIC_USE_EMULATORS=1 npm run dev`. Without that variable the account features are hidden and search works as before.
+3. In a third terminal run `NEXT_PUBLIC_USE_EMULATORS=1 npm run dev`. Without that variable the account features are hidden and search works as before. Only `npm run dev` reads the variable when it starts. For `npm start`, set it when you run `npm run build`, because the build writes it into the pages and `npm start` ignores it.
 4. Open http://127.0.0.1:3000 and click `Sign in`. Type any made-up email such as `ana@example.test` and a password of at least 6 characters, then click `Create account`. `Continue as guest` signs in without an email. Signing out as a guest loses that guest's saved items.
 5. Search for `dbt`, click `Save` on a result, type a name next to `Save this search` and click that button. Click `Saved` in the bar to see both. Click `Sign out` and the `Saved` link is gone.
 

@@ -13,7 +13,7 @@ service cloud.firestore {
 
     function text(value, max) {
       return value is string && value.size() <= max && clean(value)
-        && value.matches('(?s).*[^\\s\\x{200B}-\\x{200F}\\x{202A}-\\x{202E}\\x{2060}\\x{2066}-\\x{2069}\\x{FEFF}].*');
+        && value.matches('(?s).*[^\\s\\x{00A0}\\x{1680}\\x{2000}-\\x{200F}\\x{2028}-\\x{202F}\\x{205F}\\x{2060}\\x{2066}-\\x{2069}\\x{3000}\\x{FEFF}].*');
     }
 
     function query(value) {

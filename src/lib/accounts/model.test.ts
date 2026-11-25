@@ -154,4 +154,11 @@ describe("reading documents", () => {
     expect(readSavedSearch("s21", { name: "n", query: "" })).toBeNull();
     expect(readSavedSearch("s3", undefined)).toBeNull();
   });
+
+  it("returns null for a name that is blank, too long or has control characters", () => {
+    expect(readSavedSearch("s1", { name: "n", query: "" })).not.toBeNull();
+    for (const name of ["", "   ", "\u00A0\u3000", "\u200B", "a\u0000b", "x".repeat(61)]) {
+      expect(readSavedSearch("s1", { name, query: "" })).toBeNull();
+    }
+  });
 });

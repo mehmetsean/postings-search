@@ -68,6 +68,6 @@ export function readSavedPosting(data: unknown): SavedPosting | null {
 
 export function readSavedSearch(id: string, data: unknown): SavedSearch | null {
   const parsed = searchDoc.safeParse(data);
-  if (!parsed.success || !slotIds.includes(id)) return null;
+  if (!parsed.success || !slotIds.includes(id) || !goodText(parsed.data.name, limits.name)) return null;
   return { id, name: parsed.data.name, query: canonicalQuery(parsed.data.query) };
 }

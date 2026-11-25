@@ -6,6 +6,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { limits, slotIds } from "../../src/lib/accounts/model";
 import { setAlertsEntitlement } from "../../src/lib/accounts/entitlement";
 import { toSavedPosting, toSavedSearch } from "../../src/lib/accounts/model";
+import { isBlank } from "../../src/lib/posting";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 process.env.METADATA_SERVER_DETECTION = "none";
@@ -29,6 +30,9 @@ const stamp = () => firebase.firestore.FieldValue.serverTimestamp();
 const posting = (id: string) => ({ postingId: id, title: "BI Developer", company: "Northwind Synthetic", savedAt: stamp() });
 const search = (query = "q=dbt") => ({ name: "dbt jobs", query, savedAt: stamp() });
 const id = "fx-0009-bi-dev";
+const blankChars = Array.from({ length: 0x10000 }, (_, code) => String.fromCharCode(code)).filter(
+  (char) => isBlank(char) && !/\p{Cc}/u.test(char) && !/[\uD800-\uDFFF]/.test(char),
+);
 
 describe.skipIf(emulator === undefined)("firestore rules", () => {
   let env: RulesTestEnvironment;
@@ -215,6 +219,19 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
       }
       await assertSucceeds(alice().doc(path).set({ ...posting(id), title: "  caf\u00e9 \u{1F600} ", company: "A\u200DB" }));
     });
+
+    it("rejects text made only of characters the app treats as blank", async () => {
+      expect(blankChars.length).toBeGreaterThan(20);
+      for (const bad of [blankChars.join(""), "\u00A0", "\u2007\u2028", "\u3000\u202F\u205F", "\u1680\u2029"]) {
+        expect(isBlank(bad)).toBe(true);
+        await assertFails(alice().doc(path).set({ ...posting(id), title: bad }));
+        await assertFails(alice().doc(path).set({ ...posting(id), company: bad }));
+      }
+      for (const blank of blankChars) {
+        await assertFails(alice().doc(path).set({ ...posting(id), title: blank }));
+      }
+      await assertSucceeds(alice().doc(path).set({ ...posting(id), title: "\u00A0BI\u3000Developer" }));
+    });
   });
 
   describe("saved searches", () => {
@@ -293,7 +310,7 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
     });
 
     it("rejects a blank name and control characters in the name or the query", async () => {
-      for (const bad of ["   ", "\u200B", "a\u0000b", "a\nb"]) {
+      for (const bad of ["   ", "\u200B", "\u00A0", "\u3000\u2028", "a\u0000b", "a\nb"]) {
         await assertFails(alice().doc(path).set({ ...search(), name: bad }));
       }
       await assertFails(alice().doc(path).set(search("q=a\nb")));
