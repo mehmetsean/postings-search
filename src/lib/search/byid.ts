@@ -12,3 +12,8 @@ export async function fetchPosting(get: GetDoc, id: string): Promise<Posting | n
   if (source === null) return null;
   return parsePosting(source, `Posting ${id}`);
 }
+
+export function isMissingDoc(error: unknown): boolean {
+  const body = (error as { meta?: { body?: { found?: unknown } } } | null)?.meta?.body;
+  return body?.found === false;
+}

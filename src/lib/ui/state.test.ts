@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { parseParams } from "../search/params";
-import { apiQuery, emptyState, readSalary, readState, stateToQuery, withChange, pageSize, type UiState } from "./state";
+import { apiQuery, emptyState, normalizeQ, readSalary, readState, stateToQuery, withChange, pageSize, type UiState } from "./state";
 
 const base: UiState = emptyState;
 
@@ -40,6 +40,27 @@ describe("readState", () => {
   it("removes control characters and cuts q at 200 characters", () => {
     expect(readState("q=a%00b%07c").q).toBe("abc");
     expect(readState(`q=${"x".repeat(300)}`).q).toHaveLength(200);
+  });
+
+  it("lowercases q before it cuts, so a longer lowercase form stays at 200", () => {
+    const q = new URLSearchParams({ q: "\u0130".repeat(150) }).toString();
+    const state = readState(q);
+    expect(state.q).toBe("i\u0307".repeat(100));
+    expect(state.q).toHaveLength(200);
+    expect(parseParams(new URLSearchParams(apiQuery(state)))).toMatchObject({ ok: true, params: { q: state.q } });
+  });
+
+  it("does not leave half of a surrogate pair at the cut", () => {
+    expect(normalizeQ(`${"a".repeat(199)}\u{1F600}`)).toBe("a".repeat(199));
+    expect(normalizeQ(`${"a".repeat(198)}\u{1F600}`)).toBe(`${"a".repeat(198)}\u{1F600}`);
+  });
+
+  it("trims a space left at the cut", () => {
+    expect(normalizeQ(`${"a".repeat(199)} b`)).toBe("a".repeat(199));
+  });
+
+  it("lowercases q", () => {
+    expect(readState("q=SQL+Data").q).toBe("sql data");
   });
 
   it("turns a tab or a new line into a space before it strips controls", () => {
@@ -95,8 +116,11 @@ describe("apiQuery", () => {
   });
 });
 
+const anyChar = fc.oneof(fc.constant("\u0130"), fc.constant(" "), fc.string({ unit: "binary", minLength: 1, maxLength: 1 }));
+const arbText = fc.string({ unit: anyChar, maxLength: 250 });
+
 const arbState = fc.record({
-  q: fc.string({ maxLength: 40 }),
+  q: arbText,
   remote: fc.option(fc.constantFrom("onsite", "hybrid", "remote"), { nil: undefined }),
   seniority: fc.option(fc.constantFrom("intern", "junior", "mid", "senior", "staff", "lead"), { nil: undefined }),
   skills: fc.array(fc.string({ maxLength: 12 }), { maxLength: 14 }),
@@ -119,12 +143,24 @@ function queryFromRaw(raw: Record<string, unknown>): string {
 describe("properties", () => {
   it("readState never throws and its API query always passes the API parser", () => {
     fc.assert(
-      fc.property(fc.string({ maxLength: 120 }), (search) => {
+      fc.property(fc.string({ unit: "binary", maxLength: 250 }), (search) => {
         const state = readState(search);
         const parsed = parseParams(new URLSearchParams(apiQuery(state)));
         expect(parsed.ok).toBe(true);
       }),
       { numRuns: 300 },
+    );
+  });
+
+  it("any q up to 250 characters of full unicode gives a q the API accepts unchanged", () => {
+    fc.assert(
+      fc.property(arbText, (text) => {
+        const state = readState(new URLSearchParams({ q: text }).toString());
+        expect(state.q.length).toBeLessThanOrEqual(200);
+        const apiQ = /^[\u200B-\u200D\u2060]*$/.test(state.q) ? "" : state.q;
+        expect(parseParams(new URLSearchParams(apiQuery(state)))).toMatchObject({ ok: true, params: { q: apiQ } });
+      }),
+      { numRuns: 500 },
     );
   });
 

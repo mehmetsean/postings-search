@@ -11,7 +11,7 @@ import { ResultItem } from "./ResultItem";
 
 type Answer = { key: string; data: SearchData | null; error: { status: number; message: string } | null };
 
-const noFacets = { remote: [], seniority: [], skills: [] };
+const noFacets: SearchData["facets"] = { remote: [], seniority: [], skills: [] };
 
 function activeFilters(state: UiState): number {
   const flags = [state.remote, state.seniority, state.postedWithin, state.salaryMin, state.salaryMax];
@@ -41,6 +41,7 @@ export function SearchApp() {
   const [text, setText] = useState(state.q);
   const [seenSearch, setSeenSearch] = useState(search);
   const [answer, setAnswer] = useState<Answer | null>(null);
+  const [facets, setFacets] = useState(noFacets);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [retry, setRetry] = useState(0);
   const query = apiQuery(state);
@@ -53,8 +54,10 @@ export function SearchApp() {
 
   useEffect(() => {
     const loader = createLoader(fetch, (result: LoadResult) => {
-      if (result.kind === "ok") setAnswer({ key, data: result.data, error: null });
-      else setAnswer({ key, data: null, error: { status: result.status, message: result.message } });
+      if (result.kind === "ok") {
+        setAnswer({ key, data: result.data, error: null });
+        setFacets(result.data.facets);
+      } else setAnswer({ key, data: null, error: { status: result.status, message: result.message } });
     });
     loader.load(query);
     return () => loader.cancel();
@@ -95,6 +98,10 @@ export function SearchApp() {
     stopTyping();
     setText("");
     go(emptyState, "push");
+  }
+
+  function toStatus() {
+    document.getElementById("status")?.focus();
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -154,13 +161,13 @@ export function SearchApp() {
             {count === 0 ? "Filters" : `Filters (${count})`}
           </button>
           <div id="filters-panel" className={filtersOpen ? "filters-panel open" : "filters-panel"}>
-            <Filters state={state} facets={data?.facets ?? noFacets} change={change} />
+            <Filters state={state} facets={facets} change={change} />
           </div>
         </section>
 
         <section className="results" aria-label="Results" aria-busy={loading}>
           <div className="results-head">
-            <p role="status" id="status">
+            <p role="status" id="status" tabIndex={-1}>
               {statusText(data, error !== null, loading)}
             </p>
             <label className="sort">
@@ -184,7 +191,7 @@ export function SearchApp() {
           {data !== null && data.total > 0 && data.hits.length === 0 && !loading ? (
             <div className="empty">
               <p>Page {state.page} is past the last page</p>
-              <Link href={hrefFor({ ...state, page: 1 })} scroll={false}>
+              <Link href={hrefFor({ ...state, page: 1 })} scroll={false} onClick={toStatus}>
                 Go to page 1
               </Link>
             </div>
@@ -210,7 +217,7 @@ export function SearchApp() {
           {data !== null && data.total > pageSize ? (
             <nav aria-label="Pages" className="pager">
               {state.page > 1 ? (
-                <Link href={hrefFor({ ...state, page: state.page - 1 })} scroll={false} rel="prev">
+                <Link href={hrefFor({ ...state, page: state.page - 1 })} scroll={false} rel="prev" onClick={toStatus}>
                   Previous
                 </Link>
               ) : (
@@ -220,7 +227,7 @@ export function SearchApp() {
                 Page {state.page} of {pages}
               </span>
               {state.page < pages ? (
-                <Link href={hrefFor({ ...state, page: state.page + 1 })} scroll={false} rel="next">
+                <Link href={hrefFor({ ...state, page: state.page + 1 })} scroll={false} rel="next" onClick={toStatus}>
                   Next
                 </Link>
               ) : (

@@ -29,5 +29,6 @@ for (const id of ["fx-9999-unknown", "BAD_ID", "short", "%2e%2e%2f%2e%2e", "fx-0
     const response = await page.goto(`/postings/${id}`);
     expect(response?.status()).toBe(404);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Posting not found");
+    await expect(page).toHaveTitle("Posting not found");
   });
 }

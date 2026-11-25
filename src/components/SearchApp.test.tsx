@@ -359,3 +359,62 @@ describe("SearchApp typing", () => {
     expect(box.value).toBe("other");
   });
 });
+
+describe("SearchApp failures and paging", () => {
+  it("keeps the last facet chips after a failed search", async () => {
+    render(<SearchApp />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "sql (2)" }));
+    reply(1, { error: { code: "x", message: "m", field: "" } }, 500);
+    await flush();
+    expect(screen.getByRole("status").textContent).toBe("Search failed");
+    expect(screen.getByRole("button", { name: "Remote (2)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Senior (2)" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "sql (2)" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("shows the error after 10 seconds with no answer", async () => {
+    render(<SearchApp />);
+    await act(async () => vi.advanceTimersByTimeAsync(9999));
+    expect(screen.getByRole("status").textContent).toBe("Loading results");
+    await act(async () => vi.advanceTimersByTimeAsync(1));
+    expect(pending[0]?.signal?.aborted).toBe(true);
+    expect(screen.getByRole("status").textContent).toBe("Search failed");
+    expect(screen.getByRole("alert").textContent).toContain("Something went wrong with the search");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it.each(["Next", "Previous"])("moves focus to the result status when %s is clicked", async (name) => {
+    nav.set("/?q=data&page=2");
+    render(<SearchApp />);
+    reply(0, { ...body([hit("fx-0001-a", "Data Analyst")], 24), page: 2 });
+    await flush();
+    const link = screen.getByRole("link", { name });
+    link.focus();
+    fireEvent.click(link);
+    expect(document.activeElement).toBe(screen.getByRole("status"));
+  });
+
+  it("moves focus to the result status from the page 1 link", async () => {
+    nav.set("/?q=sql&page=3");
+    render(<SearchApp />);
+    reply(0, { ...body([], 16), page: 3 });
+    await flush();
+    fireEvent.click(screen.getByRole("link", { name: "Go to page 1" }));
+    expect(document.activeElement).toBe(screen.getByRole("status"));
+  });
+
+  it("keeps the typed text when a salary is applied before the delay ends", async () => {
+    render(<SearchApp />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search postings" }), { target: { value: "dbt" } });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    fireEvent.change(screen.getByLabelText("Minimum salary (USD)"), { target: { value: "50000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Apply salary" }));
+    expect(nav.get()).toBe("q=dbt&salaryMin=50000");
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+});

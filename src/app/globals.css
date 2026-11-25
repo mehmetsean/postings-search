@@ -17,6 +17,7 @@ body {
   max-width: var(--page-width);
   margin: 0 auto;
   padding: var(--space-4) var(--space-3);
+  overflow-wrap: anywhere;
 }
 
 h1 {
@@ -42,7 +43,8 @@ a:focus-visible,
 button:focus-visible,
 input:focus-visible,
 select:focus-visible,
-main:focus-visible {
+main:focus-visible,
+#status:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
   outline-offset: 2px;
 }
@@ -99,6 +101,10 @@ label {
   margin-top: var(--space-4);
 }
 
+.filters {
+  min-width: 0;
+}
+
 .filters-toggle {
   display: none;
 }
@@ -119,6 +125,9 @@ legend {
 .chip {
   margin: 0 var(--space-1) var(--space-1) 0;
   min-height: 2.25rem;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  text-align: left;
   border-radius: 1.25rem;
 }
 

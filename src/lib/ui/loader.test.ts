@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDebounce, createLoader, type LoadResult } from "./loader";
+import { createDebounce, createLoader, searchTimeoutMs, type LoadResult } from "./loader";
 
 const good = {
   total: 0,
@@ -128,6 +128,63 @@ describe("createLoader", () => {
     pending[0]?.finish(new Response("<html>", { status: 502 }));
     await settle();
     expect(results[0]).toMatchObject({ kind: "error", status: 502 });
+  });
+});
+
+describe("createLoader timeout", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("gives up after 10 seconds with no answer, aborts and reports an error", async () => {
+    vi.useFakeTimers();
+    const { fn, pending } = fakeFetch();
+    const results: LoadResult[] = [];
+    createLoader(fn, (r) => results.push(r)).load("q=a");
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(results).toEqual([]);
+    expect(pending[0]?.signal?.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(searchTimeoutMs).toBe(10000);
+    expect(pending[0]?.signal?.aborted).toBe(true);
+    expect(results).toEqual([{ kind: "error", status: 0, message: "Something went wrong with the search" }]);
+  });
+
+  it("an answer before the limit stops the timer", async () => {
+    vi.useFakeTimers();
+    const { fn, pending } = fakeFetch();
+    const results: LoadResult[] = [];
+    createLoader(fn, (r) => results.push(r)).load("q=a");
+    await vi.advanceTimersByTimeAsync(9000);
+    pending[0]?.finish(json({ ...good, total: 3 }));
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(results).toHaveLength(1);
+    expect(results[0]).toMatchObject({ kind: "ok", data: { total: 3 } });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("the timer of an older request does not report after a newer one", async () => {
+    vi.useFakeTimers();
+    const { fn, pending } = fakeFetch();
+    const results: LoadResult[] = [];
+    const loader = createLoader(fn, (r) => results.push(r));
+    loader.load("q=a");
+    await vi.advanceTimersByTimeAsync(5000);
+    loader.load("q=ab");
+    pending[1]?.finish(json(good));
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(results).toEqual([{ kind: "ok", data: good }]);
+  });
+
+  it("reports nothing when cancelled before the limit", async () => {
+    vi.useFakeTimers();
+    const { fn } = fakeFetch();
+    const results: LoadResult[] = [];
+    const loader = createLoader(fn, (r) => results.push(r));
+    loader.load("q=a");
+    loader.cancel();
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(results).toEqual([]);
   });
 });
 

@@ -1,6 +1,7 @@
 import { Client } from "@elastic/elasticsearch";
 import Redis from "ioredis";
 import { remoteAddress } from "./address";
+import { isMissingDoc } from "./byid";
 import type { Deps } from "./handler";
 import { fixedNowFrom } from "./clock";
 import { defaultIndex } from "./mapping";
@@ -69,7 +70,7 @@ export function createServices(config: Config): Services {
       const result = await es.get({ index: config.index, id });
       return result._source ?? null;
     } catch (error) {
-      if ((error as { statusCode?: number }).statusCode === 404) return null;
+      if (isMissingDoc(error)) return null;
       throw error;
     }
   };

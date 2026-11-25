@@ -1,6 +1,7 @@
 import { errorMessage, parseSearchResponse, type SearchData } from "./response";
 
 export const searchDelayMs = 250;
+export const searchTimeoutMs = 10000;
 
 export type LoadResult =
   | { kind: "ok"; data: SearchData }
@@ -11,7 +12,7 @@ type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 export function createLoader(fetchFn: FetchFn, onResult: (result: LoadResult) => void) {
   let current: AbortController | null = null;
 
-  async function run(query: string, control: AbortController): Promise<LoadResult> {
+  async function ask(query: string, control: AbortController): Promise<LoadResult> {
     try {
       const response = await fetchFn(`/api/search?${query}`, { signal: control.signal });
       const body: unknown = await response.json().catch(() => null);
@@ -23,13 +24,26 @@ export function createLoader(fetchFn: FetchFn, onResult: (result: LoadResult) =>
     }
   }
 
+  async function run(query: string, control: AbortController): Promise<LoadResult> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const late = new Promise<LoadResult>((resolve) => {
+      timer = setTimeout(() => {
+        control.abort();
+        resolve({ kind: "error", status: 0, message: errorMessage(0) });
+      }, searchTimeoutMs);
+    });
+    const result = await Promise.race([ask(query, control), late]);
+    clearTimeout(timer);
+    return result;
+  }
+
   return {
     load(query: string): void {
       current?.abort();
       const control = new AbortController();
       current = control;
       void run(query, control).then((result) => {
-        if (!control.signal.aborted) onResult(result);
+        if (current === control) onResult(result);
       });
     },
     cancel(): void {

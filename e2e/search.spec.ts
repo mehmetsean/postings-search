@@ -109,8 +109,13 @@ test("sort by newest puts the latest posting first", async ({ page }) => {
 
 test("paging goes to page 2 and back", async ({ page }) => {
   await page.goto("/?q=sql&sort=date");
+  await expect(status(page)).toHaveText("16 postings found, page 1 of 2");
+  await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+  await expect(status(page)).not.toBeInViewport();
   await page.getByRole("link", { name: "Next" }).click();
   await expect(status(page)).toHaveText("16 postings found, page 2 of 2");
+  await expect(status(page)).toBeFocused();
+  await expect(status(page)).toBeInViewport();
   await expect(titles(page)).toHaveCount(6);
   await expect(titles(page).first()).toHaveText("BI Developer");
   await expect(page).toHaveURL(/page=2/);
@@ -239,5 +244,39 @@ test("filters collapse on a phone and stay open on a desktop", async ({ page }, 
 test("no horizontal overflow on the search page", async ({ page }) => {
   await page.goto("/");
   await expect(status(page)).toHaveText("24 postings found, page 1 of 3");
+  await noOverflow(page);
+});
+
+test("no horizontal overflow with a 40 character skill and the filters open", async ({ page }, info) => {
+  const skill = "w".repeat(40);
+  await page.goto(`/?skills=${skill}`);
+  await expect(page.getByText("No postings match")).toBeVisible();
+  await openFilters(page, info.project.name);
+  await expect(page.getByRole("button", { name: `${skill} (0)` })).toBeVisible();
+  await noOverflow(page);
+});
+
+test("no horizontal overflow with a 200 character query", async ({ page }) => {
+  await page.goto(`/?q=${"w".repeat(200)}`);
+  await expect(page.getByText("No postings match")).toBeVisible();
+  await noOverflow(page);
+});
+
+test("no horizontal overflow in the error state", async ({ page }, info) => {
+  await page.route("**/api/search**", (route) =>
+    route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: { code: "x", message: "m", field: "" } }) }),
+  );
+  await page.goto(`/?skills=${"w".repeat(40)}`);
+  await expect(page.locator(".error-box")).toContainText("Search is unavailable");
+  await openFilters(page, info.project.name);
+  await noOverflow(page);
+});
+
+test("no horizontal overflow on a posting page and the 404 page", async ({ page }) => {
+  await page.goto("/postings/fx-0009-bi-dev");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("BI Developer");
+  await noOverflow(page);
+  await page.goto("/postings/fx-9999-unknown");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Posting not found");
   await noOverflow(page);
 });

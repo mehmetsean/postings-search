@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { loadFixture } from "../fixture";
-import { fetchPosting, isValidId } from "./byid";
+import { fetchPosting, isMissingDoc, isValidId } from "./byid";
 
 const first = loadFixture()[0]!;
 
@@ -64,4 +64,22 @@ describe("fetchPosting", () => {
       { numRuns: 200 },
     );
   });
+});
+
+describe("isMissingDoc", () => {
+  it("is true for a 404 that says the document was not found", () => {
+    expect(isMissingDoc({ statusCode: 404, meta: { body: { _index: "postings", _id: "fx-9999-none", found: false } } })).toBe(true);
+  });
+
+  it("is false for a missing index", () => {
+    const body = { error: { type: "index_not_found_exception", reason: "no such index [postings]" }, status: 404 };
+    expect(isMissingDoc({ statusCode: 404, meta: { body } })).toBe(false);
+  });
+
+  it.each([null, undefined, "text", new Error("down"), { statusCode: 404 }, { meta: { body: null } }, { meta: { body: { found: "false" } } }])(
+    "is false for %j",
+    (error) => {
+      expect(isMissingDoc(error)).toBe(false);
+    },
+  );
 });

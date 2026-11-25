@@ -40,7 +40,10 @@ function readSkills(raw: string | null): string[] {
 }
 
 export function normalizeQ(raw: string): string {
-  return raw.replace(/\s/g, " ").replace(control, "").replace(/ +/g, " ").trim().slice(0, 200).trim();
+  const clean = raw.replace(/\s/g, " ").replace(control, "").replace(/ +/g, " ").trim().toLowerCase();
+  let cut = clean.slice(0, 200);
+  if (/[\uD800-\uDBFF]$/.test(cut)) cut = cut.slice(0, -1);
+  return cut.trim();
 }
 
 export function readState(search: string): UiState {
