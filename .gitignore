@@ -5,3 +5,8 @@ playwright-report
 test-results
 next-env.d.ts
 *.tsbuildinfo
+.emulator
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+*-debug.log
