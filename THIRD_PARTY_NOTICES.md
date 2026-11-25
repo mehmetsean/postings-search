@@ -34,6 +34,8 @@ node -e "const p=require('./package.json');for(const s of ['dependencies','devDe
 | typescript | 6.0.3 | Apache-2.0 | dev only, not distributed |
 | vitest | 5.1.1 | MIT | dev only, not distributed |
 
+`package.json` pins the transitive package `@grpc/grpc-js` to 1.14.7 with `overrides`, because the version that `firebase` pulls in has high advisories. Check with `npm ls @grpc/grpc-js` and `npm audit --omit=dev`.
+
 The Firebase emulators are started by firebase-tools, which downloads the Firestore emulator jar on first use to a cache folder outside this repository. That file keeps its own license and is not part of this repository.
 
 The Elasticsearch and Redis images in docker-compose.yml are pulled by the user and keep their own licenses. They are not part of this repository.

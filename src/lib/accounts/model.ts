@@ -16,10 +16,16 @@ export type Entitlement = { active: boolean; updatedAt: Date };
 
 export type Result<T> = { ok: true; value: T } | { ok: false; message: string };
 
+export const searchesFull = `You can save ${limits.searches} searches. Remove one first.`;
+
 export const slotIds: string[] = Array.from({ length: limits.searches }, (_, i) => `s${i + 1}`);
 
+export function freeSlots(used: string[]): string[] {
+  return slotIds.filter((slot) => !used.includes(slot));
+}
+
 export function freeSlot(used: string[]): string | null {
-  return slotIds.find((slot) => !used.includes(slot)) ?? null;
+  return freeSlots(used)[0] ?? null;
 }
 
 export function canonicalQuery(search: string): string {
@@ -45,7 +51,7 @@ export function toSavedSearch(name: string, search: string, usedSlots: string[])
   if (isBlank(clean) || control.test(clean)) return { ok: false, message: "Give the search a name" };
   if (clean.length > limits.name) return { ok: false, message: `The name can have at most ${limits.name} characters` };
   const id = freeSlot(usedSlots);
-  if (id === null) return { ok: false, message: `You can save ${limits.searches} searches. Remove one first.` };
+  if (id === null) return { ok: false, message: searchesFull };
   return { ok: true, value: { id, name: clean, query: canonicalQuery(search) } };
 }
 
@@ -56,6 +62,7 @@ export function readSavedPosting(data: unknown): SavedPosting | null {
   const parsed = postingDoc.safeParse(data);
   if (!parsed.success) return null;
   const { postingId, title, company } = parsed.data;
+  if (!idPattern.test(postingId) || !goodText(title, limits.title) || !goodText(company, limits.company)) return null;
   return { postingId, title, company };
 }
 

@@ -61,6 +61,7 @@ jobs:
         run: |
           echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - run: java -version
       - run: sh scripts/services.sh down
       - run: sh scripts/services.sh up
         timeout-minutes: 5

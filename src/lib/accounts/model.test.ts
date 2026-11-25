@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { readState, stateToQuery } from "../ui/state";
-import { canonicalQuery, freeSlot, limits, readSavedPosting, readSavedSearch, slotIds, toSavedPosting, toSavedSearch } from "./model";
+import { canonicalQuery, freeSlot, freeSlots, limits, readSavedPosting, readSavedSearch, slotIds, toSavedPosting, toSavedSearch } from "./model";
 
 describe("toSavedPosting", () => {
   const good = { id: "fx-0009-bi-dev", title: " BI Developer ", company: "Northwind" };
@@ -28,6 +28,14 @@ describe("toSavedPosting", () => {
     expect(toSavedPosting({ ...good, title: "x".repeat(limits.title + 1) }).ok).toBe(false);
     expect(toSavedPosting({ ...good, company: "x".repeat(limits.company + 1) }).ok).toBe(false);
     expect(toSavedPosting({ ...good, title: "x".repeat(limits.title), company: "y".repeat(limits.company) }).ok).toBe(true);
+  });
+});
+
+describe("freeSlots", () => {
+  it("lists every unused slot in order", () => {
+    expect(freeSlots(["s2", "s20"]).slice(0, 3)).toEqual(["s1", "s3", "s4"]);
+    expect(freeSlots(["s2", "s20"])).toHaveLength(18);
+    expect(freeSlots(slotIds)).toEqual([]);
   });
 });
 
@@ -116,6 +124,14 @@ describe("toSavedSearch", () => {
 describe("reading documents", () => {
   it("reads a saved posting and ignores the time field", () => {
     expect(readSavedPosting({ postingId: "fx-0009-bi-dev", title: "t", company: "c", savedAt: 1 })).toEqual({ postingId: "fx-0009-bi-dev", title: "t", company: "c" });
+  });
+
+  it("returns null for an id that is not a posting id or text that is blank or has control characters", () => {
+    const ok = { postingId: "fx-0009-bi-dev", title: "t", company: "c" };
+    expect(readSavedPosting(ok)).not.toBeNull();
+    for (const bad of [{ postingId: "UPPER-CASE-ID" }, { postingId: "short" }, { title: "   " }, { title: "\u200B" }, { company: "a\u0000b" }, { title: "x".repeat(201) }, { company: "x".repeat(121) }]) {
+      expect(readSavedPosting({ ...ok, ...bad })).toBeNull();
+    }
   });
 
   it("returns null for a wrong shape", () => {

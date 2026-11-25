@@ -33,8 +33,10 @@ const env = {
   NEXT_PUBLIC_AUTH_EMULATOR_PORT: String(ports.auth),
   NEXT_PUBLIC_FIRESTORE_EMULATOR_PORT: String(ports.firestore),
   GCLOUD_PROJECT: projectId,
+  FIREBASE_TOOLS_DISABLE_UPDATE_CHECK: "1",
+  NO_UPDATE_NOTIFIER: "1",
 };
-const flags = ["--config", configFile, "--project", projectId, "--only", "auth,firestore"];
+const flags = ["--non-interactive", "--config", configFile, "--project", projectId, "--only", "auth,firestore"];
 const args = mode === "start" ? ["firebase", "emulators:start", ...flags] : ["firebase", "emulators:exec", ...flags, command];
 const result = spawnSync("npx", args, { cwd: root, env, stdio: "inherit" });
 process.exit(result.status ?? 1);

@@ -3,12 +3,23 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestE
 import firebase from "firebase/compat/app";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { limits, slotIds } from "../../src/lib/accounts/model";
 import { setAlertsEntitlement } from "../../src/lib/accounts/entitlement";
 import { toSavedPosting, toSavedSearch } from "../../src/lib/accounts/model";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
+process.env.METADATA_SERVER_DETECTION = "none";
+
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
 const project = "demo-postings-search";
+
+function assertLocal(): void {
+  const host = (emulator ?? "").split(":")[0];
+  if (host !== "127.0.0.1" && host !== "localhost") {
+    throw new Error(`FIRESTORE_EMULATOR_HOST must be 127.0.0.1 or localhost, got ${emulator}`);
+  }
+  if (!project.startsWith("demo-")) throw new Error(`The project id must start with demo-, got ${project}`);
+}
 
 if (emulator === undefined) {
   console.warn("Rules tests skipped: FIRESTORE_EMULATOR_HOST is not set. Run npm run test:rules.");
@@ -23,6 +34,7 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
   let env: RulesTestEnvironment;
 
   beforeAll(async () => {
+    assertLocal();
     const [host = "127.0.0.1", port = "8080"] = (emulator ?? "").split(":");
     env = await initializeTestEnvironment({
       projectId: project,
@@ -56,6 +68,46 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
       await assertSucceeds(alice().doc(`users/alice/savedPostings/${id}`).set({ ...built.value, savedAt: stamp() }));
       await assertSucceeds(alice().doc(`users/alice/savedSearches/${made.value.id}`).set({ name: made.value.name, query: made.value.query, savedAt: stamp() }));
       expect(made.value.id).toBe("s2");
+    });
+  });
+
+  describe("every limit, at the limit and one over, in the model and in the rules", () => {
+    const at = (n: number) => "x".repeat(n);
+
+    it("title and company of a saved posting", async () => {
+      for (const field of ["title", "company"] as const) {
+        const max = limits[field];
+        const input = { id, title: "t", company: "c", [field]: at(max) };
+        const over = { ...input, [field]: at(max + 1) };
+        const good = toSavedPosting(input);
+        expect(good.ok).toBe(true);
+        expect(toSavedPosting(over).ok).toBe(false);
+        if (!good.ok) return;
+        await assertSucceeds(alice().doc(`users/alice/savedPostings/${id}`).set({ ...good.value, savedAt: stamp() }));
+        await assertFails(alice().doc(`users/alice/savedPostings/${id}`).set({ ...good.value, [field]: at(max + 1), savedAt: stamp() }));
+      }
+    });
+
+    it("name of a saved search", async () => {
+      const good = toSavedSearch(at(limits.name), "q=a", []);
+      expect(good.ok).toBe(true);
+      expect(toSavedSearch(at(limits.name + 1), "q=a", []).ok).toBe(false);
+      if (!good.ok) return;
+      await assertSucceeds(alice().doc("users/alice/savedSearches/s1").set({ name: good.value.name, query: good.value.query, savedAt: stamp() }));
+      await assertFails(alice().doc("users/alice/savedSearches/s2").set({ name: at(limits.name + 1), query: "", savedAt: stamp() }));
+    });
+
+    it("query of a saved search", async () => {
+      await assertSucceeds(alice().doc("users/alice/savedSearches/s1").set(search(at(limits.query))));
+      await assertFails(alice().doc("users/alice/savedSearches/s2").set(search(at(limits.query + 1))));
+    });
+
+    it("number of saved searches", async () => {
+      const used = slotIds.slice(0, limits.searches - 1);
+      const last = toSavedSearch("n", "q=a", used);
+      expect(last.ok && last.value.id).toBe(`s${limits.searches}`);
+      expect(toSavedSearch("n", "q=a", slotIds)).toEqual({ ok: false, message: "You can save 20 searches. Remove one first." });
+      await assertFails(alice().doc(`users/alice/savedSearches/s${limits.searches + 1}`).set(search()));
     });
   });
 
@@ -136,6 +188,33 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
       await assertSucceeds(alice().doc(path).set(posting(id)));
       await assertFails(alice().doc(path).update({ extra: 1 }));
     });
+
+    it("rejects an update that changes the postingId, sets a client time or breaks a shape", async () => {
+      await assertSucceeds(alice().doc(path).set(posting(id)));
+      await assertFails(alice().doc(path).update({ postingId: "fx-0001-other" }));
+      await assertFails(alice().doc(path).update({ savedAt: new Date("2020-01-01T00:00:00Z") }));
+      await assertFails(alice().doc(path).update({ title: "" }));
+      await assertFails(alice().doc(path).update({ company: 5 }));
+      await assertSucceeds(alice().doc(path).update({ title: "New title", savedAt: stamp() }));
+    });
+
+    it("denies listing another user's postings, unordered, ordered and with a filter", async () => {
+      await seed(path, { postingId: id, title: "t", company: "c", savedAt: new Date() });
+      const list = "users/alice/savedPostings";
+      await assertFails(bob().collection(list).get());
+      await assertFails(bob().collection(list).orderBy("savedAt", "desc").get());
+      await assertFails(bob().collection(list).where("company", "==", "c").get());
+      await assertFails(anon().collection(list).where("company", "==", "c").get());
+      await assertSucceeds(alice().collection(list).where("company", "==", "c").get());
+    });
+
+    it("rejects blank text, hidden-only text and control characters", async () => {
+      for (const bad of ["   ", "\t\n", "\u200B\u200D", "\uFEFF", "a\u0000b", "a\nb", "a\u007Fb", "a\u0085b"]) {
+        await assertFails(alice().doc(path).set({ ...posting(id), title: bad }));
+        await assertFails(alice().doc(path).set({ ...posting(id), company: bad }));
+      }
+      await assertSucceeds(alice().doc(path).set({ ...posting(id), title: "  caf\u00e9 \u{1F600} ", company: "A\u200DB" }));
+    });
   });
 
   describe("saved searches", () => {
@@ -145,8 +224,25 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
       await assertSucceeds(alice().doc(path).set(search()));
       const snap = await assertSucceeds(alice().doc(path).get());
       expect(snap.data()?.query).toBe("q=dbt");
-      await assertSucceeds(alice().doc(path).set({ ...search("remote=remote"), name: "remote" }));
       await assertSucceeds(alice().doc(path).delete());
+      await assertSucceeds(alice().doc(path).set({ ...search("remote=remote"), name: "remote" }));
+    });
+
+    it("denies every update of a saved search, so a slot is never overwritten", async () => {
+      await assertSucceeds(alice().doc(path).set(search()));
+      await assertFails(alice().doc(path).set(search("q=sql")));
+      await assertFails(alice().doc(path).set({ name: "", query: "q=sql", savedAt: stamp() }));
+      await assertFails(alice().doc(path).set({ ...search("q=sql"), savedAt: new Date("2020-01-01T00:00:00Z") }));
+      await assertFails(alice().doc(path).update({ name: "other" }));
+      await assertFails(alice().doc(path).update({ plan: "pro" }));
+      expect((await alice().doc(path).get()).data()?.query).toBe("q=dbt");
+    });
+
+    it("accepts 20 searches and rejects a 21st", async () => {
+      for (const slot of slotIds) await assertSucceeds(alice().doc(`users/alice/savedSearches/${slot}`).set(search()));
+      await assertFails(alice().doc("users/alice/savedSearches/s21").set(search()));
+      const snap = await assertSucceeds(alice().collection("users/alice/savedSearches").get());
+      expect(snap.size).toBe(limits.searches);
     });
 
     it("lets the owner list the searches in the order the app asks for", async () => {
@@ -191,9 +287,17 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
       await assertFails(alice().doc(path).set({ ...search(), name: "" }));
       await assertFails(alice().doc(path).set({ ...search(), name: "x".repeat(61) }));
       await assertSucceeds(alice().doc(path).set({ ...search(), name: "x".repeat(60) }));
-      await assertFails(alice().doc(path).set(search("q=" + "a".repeat(8000))));
-      await assertSucceeds(alice().doc(path).set(search("a".repeat(8000))));
-      await assertSucceeds(alice().doc(path).set(search("")));
+      await assertFails(alice().doc("users/alice/savedSearches/s2").set(search("q=" + "a".repeat(8000))));
+      await assertSucceeds(alice().doc("users/alice/savedSearches/s3").set(search("a".repeat(8000))));
+      await assertSucceeds(alice().doc("users/alice/savedSearches/s4").set(search("")));
+    });
+
+    it("rejects a blank name and control characters in the name or the query", async () => {
+      for (const bad of ["   ", "\u200B", "a\u0000b", "a\nb"]) {
+        await assertFails(alice().doc(path).set({ ...search(), name: bad }));
+      }
+      await assertFails(alice().doc(path).set(search("q=a\nb")));
+      await assertFails(alice().doc(path).set(search("q=a\u0000")));
     });
 
     it("rejects a client-chosen time", async () => {
@@ -228,6 +332,13 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
 
     it("denies a write by a user to another user's entitlement", async () => {
       await assertFails(bob().doc(path).set({ active: true }));
+    });
+
+    it("denies listing the entitlements and any write to the collection", async () => {
+      await seed(path, { active: true });
+      await assertFails(alice().collection("users/alice/entitlements").get());
+      await assertFails(bob().collection("users/alice/entitlements").get());
+      await assertFails(alice().collection("users/alice/entitlements").add({ active: true }));
     });
 
     it("has no other document under entitlements", async () => {

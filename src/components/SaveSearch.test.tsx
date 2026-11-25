@@ -40,6 +40,21 @@ describe("SaveSearch", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("disables the button and ignores a second submit while waiting", async () => {
+    let finish: (value: string | null) => void = () => {};
+    const saveSearch = vi.fn(() => new Promise<string | null>((resolve) => (finish = resolve)));
+    render(withAccount(fakeAccount({ saveSearch }), <SaveSearch search="q=a" />));
+    name("a");
+    const button = screen.getByRole("button", { name: "Save this search" }) as HTMLButtonElement;
+    const form = button.closest("form") as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(saveSearch).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(button.disabled).toBe(true));
+    finish(null);
+    await waitFor(() => expect(button.disabled).toBe(false));
+  });
+
   it("clears the old message when the name changes", async () => {
     render(withAccount(fakeAccount(), <SaveSearch search="" />));
     name("a");

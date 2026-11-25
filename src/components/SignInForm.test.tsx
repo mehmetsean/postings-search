@@ -64,6 +64,49 @@ describe("SignInForm", () => {
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
   });
 
+  it("clears the failure message when the email or password is edited", async () => {
+    render(withAccount(fakeAccount({ status: "out", email: null, signIn: vi.fn(async () => "Email or password is wrong") }), <SignInForm />));
+    fill("ana@example.test", "bad");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("alert");
+    fireEvent.change(screen.getByLabelText("Password"), { target: { value: "bad2" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await screen.findByRole("alert");
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: "b@example.test" } });
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("ignores a second submit while the first one waits", async () => {
+    let finish: (value: string | null) => void = () => {};
+    const signIn = vi.fn(() => new Promise<string | null>((resolve) => (finish = resolve)));
+    render(withAccount(fakeAccount({ status: "out", email: null, signIn }), <SignInForm />));
+    fill("ana@example.test", "secret1");
+    const form = screen.getByRole("button", { name: "Sign in" }).closest("form") as HTMLFormElement;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(signIn).toHaveBeenCalledTimes(1);
+    finish(null);
+    await waitFor(() => expect(push).toHaveBeenCalledTimes(1));
+  });
+
+  it("replaces a no answer message with a sign in after a good try", async () => {
+    const signIn = vi.fn().mockResolvedValueOnce("No answer from the service, try again").mockResolvedValueOnce(null);
+    render(withAccount(fakeAccount({ status: "out", email: null, signIn }), <SignInForm />));
+    fill("ana@example.test", "secret1");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("No answer from the service, try again");
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith("/"));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the problem when the account service did not answer", () => {
+    render(withAccount(fakeAccount({ status: "failed", email: null, problem: "The account service did not answer. Reload the page to try again." }), <SignInForm />));
+    expect(screen.getByRole("alert").textContent).toBe("The account service did not answer. Reload the page to try again.");
+    expect(screen.queryByLabelText("Email")).toBeNull();
+  });
+
   it("shows who is signed in instead of the form", () => {
     render(withAccount(fakeAccount(), <SignInForm />));
     expect(screen.getByText(/You are signed in as ana@example.test/)).toBeTruthy();

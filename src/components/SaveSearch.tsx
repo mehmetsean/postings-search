@@ -8,11 +8,15 @@ export function SaveSearch({ search }: { search: string }) {
   const [name, setName] = useState("");
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   if (account.status !== "in") return null;
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
+    if (busy) return;
+    setBusy(true);
     const failure = await account.saveSearch(name, search);
+    setBusy(false);
     setFailed(failure !== null);
     setMessage(failure ?? "Search saved");
     if (failure === null) setName("");
@@ -27,7 +31,7 @@ export function SaveSearch({ search }: { search: string }) {
             setMessage("");
           }} />
       </label>
-      <button type="submit">Save this search</button>
+      <button type="submit" disabled={busy}>Save this search</button>
       {message === "" ? null : (
         <p role={failed ? "alert" : "status"} className={failed ? "field-error" : undefined}>
           {message}

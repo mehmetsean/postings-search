@@ -15,7 +15,7 @@ export default function SignInPage() {
           Back to search
         </Link>
         <h1>Sign in</h1>
-        <p className="lead">Accounts run on a local emulator. Use any made-up email address.</p>
+        <p className="lead">Accounts run on a local emulator. Use any made-up email address. Signing out as a guest loses that guest&apos;s saved items.</p>
         <SignInForm />
       </main>
       <footer>Synthetic data only. Learning and portfolio software.</footer>

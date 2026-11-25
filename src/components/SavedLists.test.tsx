@@ -57,6 +57,42 @@ describe("SavedLists", () => {
     await waitFor(() => expect(account.removeSearch).toHaveBeenCalledWith("s1"));
   });
 
+  it("shows the account problem when the account service did not answer", () => {
+    render(withAccount(fakeAccount({ status: "failed", problem: "The account service did not answer. Reload the page to try again." }), <SavedLists />));
+    expect(screen.getByRole("alert").textContent).toContain("did not answer");
+  });
+
+  it("shows Loading saved items until the first snapshots arrive, and no empty text", () => {
+    render(withAccount(fakeAccount({ loaded: false }), <SavedLists />));
+    expect(screen.getByRole("status").textContent).toBe("Loading saved items");
+    expect(screen.queryByText("No saved postings yet.")).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Saved postings" })).toBeNull();
+  });
+
+  it("shows the problem instead of Loading when nothing loaded in time", () => {
+    render(withAccount(fakeAccount({ loaded: false, problem: "Could not load your saved items" }), <SavedLists />));
+    expect(screen.getByRole("alert").textContent).toBe("Could not load your saved items");
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.queryByText("No saved postings yet.")).toBeNull();
+  });
+
+  it("shows the load problem and a removal failure together", async () => {
+    const removePosting = vi.fn(async () => "Could not save, try again");
+    render(withAccount(fakeAccount({ postings, removePosting, problem: "Could not load your saved items" }), <SavedLists />));
+    fireEvent.click(screen.getByRole("button", { name: "Remove BI Developer" }));
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2));
+    expect(screen.getAllByRole("alert").map((a) => a.textContent)).toEqual(["Could not load your saved items", "Could not save, try again"]);
+  });
+
+  it("clears a removal message after a removal works", async () => {
+    const removePosting = vi.fn().mockResolvedValueOnce("Could not save, try again").mockResolvedValueOnce(null);
+    render(withAccount(fakeAccount({ postings, removePosting }), <SavedLists />));
+    fireEvent.click(screen.getByRole("button", { name: "Remove BI Developer" }));
+    await screen.findByRole("alert");
+    fireEvent.click(screen.getByRole("button", { name: "Remove BI Developer" }));
+    await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+
   it("shows a problem with loading and keeps the items it has", () => {
     render(withAccount(fakeAccount({ postings, problem: "Could not load your saved items" }), <SavedLists />));
     expect(screen.getByRole("alert").textContent).toBe("Could not load your saved items");

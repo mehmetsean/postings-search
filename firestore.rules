@@ -7,8 +7,17 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == uid;
     }
 
-    function text(value, min, max) {
-      return value is string && value.size() >= min && value.size() <= max;
+    function clean(value) {
+      return !value.matches('(?s).*[\\x00-\\x1f\\x7f-\\x9f].*');
+    }
+
+    function text(value, max) {
+      return value is string && value.size() <= max && clean(value)
+        && value.matches('(?s).*[^\\s\\x{200B}-\\x{200F}\\x{202A}-\\x{202E}\\x{2060}\\x{2066}-\\x{2069}\\x{FEFF}].*');
+    }
+
+    function query(value) {
+      return value is string && value.size() <= 8000 && clean(value);
     }
 
     function validPosting(postingId) {
@@ -17,8 +26,8 @@ service cloud.firestore {
         && data.keys().hasAll(['postingId', 'title', 'company', 'savedAt'])
         && postingId.matches('^[a-z0-9-]{8,64}$')
         && data.postingId == postingId
-        && text(data.title, 1, 200)
-        && text(data.company, 1, 120)
+        && text(data.title, 200)
+        && text(data.company, 120)
         && data.savedAt == request.time;
     }
 
@@ -26,8 +35,8 @@ service cloud.firestore {
       let data = request.resource.data;
       return data.keys().hasOnly(['name', 'query', 'savedAt'])
         && data.keys().hasAll(['name', 'query', 'savedAt'])
-        && text(data.name, 1, 60)
-        && text(data.query, 0, 8000)
+        && text(data.name, 60)
+        && query(data.query)
         && data.savedAt == request.time;
     }
 
@@ -38,11 +47,12 @@ service cloud.firestore {
 
     match /users/{uid}/savedSearches/{slot} {
       allow read, delete: if owner(uid);
-      allow create, update: if owner(uid) && slot.matches('^s([1-9]|1[0-9]|20)$') && validSearch();
+      allow create: if owner(uid) && slot.matches('^s([1-9]|1[0-9]|20)$') && validSearch();
     }
 
     match /users/{uid}/entitlements/alerts {
       allow read: if owner(uid);
+      allow write: if false;
     }
   }
 }

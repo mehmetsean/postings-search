@@ -10,10 +10,12 @@ const known: Record<string, string> = {
   "auth/network-request-failed": "The sign-in service cannot be reached",
 };
 
-export const noAnswer = "No answer from the service, try again";
+export const noAnswer = "No answer from the service. The item may still be saved, check the Saved page.";
+export const authNoAnswer = "No answer from the service, try again";
+export const noAuthAnswer = "The account service did not answer. Reload the page to try again.";
 
 export function authMessage(error: unknown): string {
-  if (error instanceof Error && error.message === "timeout") return noAnswer;
+  if (error instanceof Error && error.message === "timeout") return authNoAnswer;
   const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
   return known[code] ?? "Something went wrong, try again";
 }

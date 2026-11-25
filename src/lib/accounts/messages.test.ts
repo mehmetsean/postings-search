@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authMessage, noAnswer, saveFailed, saveMessage } from "./messages";
+import { authMessage, authNoAnswer, noAnswer, saveFailed, saveMessage } from "./messages";
 
 describe("authMessage", () => {
   it("names the common sign-in errors", () => {
@@ -20,7 +20,9 @@ describe("authMessage", () => {
 
 describe("timeout and save messages", () => {
   it("says there was no answer after a timeout", () => {
-    expect(authMessage(new Error("timeout"))).toBe(noAnswer);
+    expect(authMessage(new Error("timeout"))).toBe(authNoAnswer);
+    expect(authNoAnswer).toBe("No answer from the service, try again");
+    expect(noAnswer).toContain("may still be saved");
     expect(saveMessage(new Error("timeout"))).toBe(noAnswer);
   });
 

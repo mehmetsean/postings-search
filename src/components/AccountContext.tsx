@@ -6,15 +6,16 @@ import type { SavedPosting, SavedSearch } from "@/lib/accounts/model";
 export type Reply = Promise<string | null>;
 
 export type Account = {
-  status: "off" | "loading" | "out" | "in";
+  status: "off" | "loading" | "failed" | "out" | "in";
   email: string | null;
   postings: SavedPosting[];
   searches: SavedSearch[];
   problem: string;
+  loaded: boolean;
   signIn: (email: string, password: string) => Reply;
   signUp: (email: string, password: string) => Reply;
   guest: () => Reply;
-  signOut: () => Promise<void>;
+  signOut: () => Reply;
   savePosting: (input: { id: string; title: string; company: string }) => Reply;
   removePosting: (id: string) => Reply;
   saveSearch: (name: string, search: string) => Reply;
@@ -29,10 +30,11 @@ export const offAccount: Account = {
   postings: [],
   searches: [],
   problem: "",
+  loaded: false,
   signIn: nothing,
   signUp: nothing,
   guest: nothing,
-  signOut: async () => {},
+  signOut: nothing,
   savePosting: nothing,
   removePosting: nothing,
   saveSearch: nothing,

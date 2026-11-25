@@ -8,6 +8,13 @@ export function SavedLists() {
   const account = useAccount();
   const [message, setMessage] = useState("");
   if (account.status === "loading") return <p role="status">Loading account</p>;
+  if (account.status === "failed") {
+    return (
+      <p role="alert" className="field-error">
+        {account.problem}
+      </p>
+    );
+  }
   if (account.status !== "in") {
     return (
       <p>
@@ -20,13 +27,32 @@ export function SavedLists() {
     setMessage((await job) ?? "");
   }
 
+  const problem =
+    account.problem === "" ? null : (
+      <p role="alert" className="field-error">
+        {account.problem}
+      </p>
+    );
+  const removal =
+    message === "" ? null : (
+      <p role="alert" className="field-error">
+        {message}
+      </p>
+    );
+
+  if (!account.loaded) {
+    return (
+      <>
+        {problem}
+        {account.problem === "" ? <p role="status">Loading saved items</p> : null}
+      </>
+    );
+  }
+
   return (
     <>
-      {message === "" && account.problem === "" ? null : (
-        <p role="alert" className="field-error">
-          {message === "" ? account.problem : message}
-        </p>
-      )}
+      {problem}
+      {removal}
       <h2>Saved postings</h2>
       {account.postings.length === 0 ? (
         <p>No saved postings yet.</p>

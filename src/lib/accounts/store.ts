@@ -1,5 +1,5 @@
-import { collection, deleteDoc, doc, onSnapshot, orderBy, query, serverTimestamp, setDoc, type Firestore } from "firebase/firestore";
-import { postingsPath, readSavedPosting, readSavedSearch, searchesPath, type SavedPosting, type SavedSearch } from "./model";
+import { collection, deleteDoc, doc, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, type Firestore } from "firebase/firestore";
+import { postingsPath, readSavedPosting, readSavedSearch, searchesPath, slotIds, type SavedPosting, type SavedSearch } from "./model";
 
 export function watchPostings(db: Firestore, uid: string, onChange: (list: SavedPosting[]) => void, onError: () => void): () => void {
   const q = query(collection(db, postingsPath(uid)), orderBy("savedAt", "desc"));
@@ -33,8 +33,22 @@ export async function removePosting(db: Firestore, uid: string, postingId: strin
   await deleteDoc(doc(db, postingsPath(uid), postingId));
 }
 
-export async function putSearch(db: Firestore, uid: string, item: SavedSearch): Promise<void> {
-  await setDoc(doc(db, searchesPath(uid), item.id), { name: item.name, query: item.query, savedAt: serverTimestamp() });
+export async function putSearch(db: Firestore, uid: string, item: { name: string; query: string }): Promise<string | null> {
+  return runTransaction(db, async (tx) => {
+    let free: string | null = null;
+    for (const id of slotIds) {
+      const ref = doc(db, searchesPath(uid), id);
+      const snap = await tx.get(ref);
+      if (!snap.exists()) {
+        free = free ?? id;
+      } else if (snap.data()?.name === item.name && snap.data()?.query === item.query) {
+        return id;
+      }
+    }
+    if (free === null) return null;
+    tx.set(doc(db, searchesPath(uid), free), { name: item.name, query: item.query, savedAt: serverTimestamp() });
+    return free;
+  });
 }
 
 export async function removeSearch(db: Firestore, uid: string, id: string): Promise<void> {

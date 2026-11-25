@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { setAlertsEntitlement } from "./entitlement";
 
@@ -27,5 +30,23 @@ describe("setAlertsEntitlement", () => {
       await expect(setAlertsEntitlement(db, uid, true, new Date(0))).rejects.toThrow("Invalid uid");
       expect(calls).toHaveLength(0);
     }
+  });
+});
+
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(full);
+    return /\.(ts|tsx)$/.test(entry.name) && !/\.test\.tsx?$/.test(entry.name) ? [full] : [];
+  });
+}
+
+describe("the entitlement flag", () => {
+  it("is named only by the data model and the writer, so no page or route reads it yet", () => {
+    const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+    const files = sourceFiles(root);
+    expect(files.length).toBeGreaterThan(20);
+    const named = files.filter((file) => /entitlement/i.test(readFileSync(file, "utf8"))).map((file) => path.relative(root, file));
+    expect(named.sort()).toEqual(["lib/accounts/entitlement.ts", "lib/accounts/model.ts"]);
   });
 });

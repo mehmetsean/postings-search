@@ -13,15 +13,23 @@ export function SignInForm() {
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
 
-  async function run(job: Reply) {
+  async function run(job: () => Reply) {
+    if (busy) return;
     setBusy(true);
-    const failure = await job;
+    const failure = await job();
     setBusy(false);
     setMessage(failure ?? "");
     if (failure === null) router.push("/");
   }
 
   if (account.status === "loading") return <p role="status">Loading account</p>;
+  if (account.status === "failed") {
+    return (
+      <p role="alert" className="field-error">
+        {account.problem}
+      </p>
+    );
+  }
   if (account.status === "in") {
     return (
       <p>
@@ -35,12 +43,15 @@ export function SignInForm() {
       className="stack-form"
       onSubmit={(event) => {
         event.preventDefault();
-        void run(account.signIn(email, password));
+        void run(() => account.signIn(email, password));
       }}
     >
       <label>
         Email
-        <input type="email" name="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} />
+        <input type="email" name="email" autoComplete="email" required value={email} onChange={(event) => {
+            setEmail(event.target.value);
+            setMessage("");
+          }} />
       </label>
       <label>
         Password
@@ -50,7 +61,10 @@ export function SignInForm() {
           autoComplete="current-password"
           required
           value={password}
-          onChange={(event) => setPassword(event.target.value)}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setMessage("");
+          }}
         />
       </label>
       {message === "" ? null : (
@@ -62,10 +76,10 @@ export function SignInForm() {
         <button type="submit" disabled={busy}>
           Sign in
         </button>
-        <button type="button" disabled={busy} onClick={() => void run(account.signUp(email, password))}>
+        <button type="button" disabled={busy} onClick={() => void run(() => account.signUp(email, password))}>
           Create account
         </button>
-        <button type="button" disabled={busy} onClick={() => void run(account.guest())}>
+        <button type="button" disabled={busy} onClick={() => void run(() => account.guest())}>
           Continue as guest
         </button>
       </div>
