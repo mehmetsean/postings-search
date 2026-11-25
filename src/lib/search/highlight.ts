@@ -2,17 +2,17 @@ import { postTag, preTag } from "./query";
 
 export type Segment = { text: string; mark: boolean };
 
-const entities: Record<string, string> = {
-  "&lt;": "<",
-  "&gt;": ">",
-  "&quot;": '"',
-  "&#x27;": "'",
-  "&#x2F;": "/",
-  "&amp;": "&",
-};
+const entities: [string, string][] = [
+  ["&lt;", "<"],
+  ["&gt;", ">"],
+  ["&quot;", '"'],
+  ["&#x27;", "'"],
+  ["&#x2F;", "/"],
+  ["&amp;", "&"],
+];
 
 function decode(value: string): string {
-  return value.replace(/&(?:lt|gt|quot|amp|#x27|#x2F);/g, (match) => entities[match] as string);
+  return entities.reduce((text, [from, to]) => text.replaceAll(from, to), value);
 }
 
 export function toSegments(fragment: string): Segment[] {

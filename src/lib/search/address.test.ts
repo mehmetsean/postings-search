@@ -1,19 +1,46 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { remoteAddress } from "./address";
 
-function from(value?: string): Request {
-  const headers: Record<string, string> = value === undefined ? {} : { "x-remote-address": value };
+const secret = "test-secret-1";
+
+function from(address?: string, proof: string | null = secret): Request {
+  const headers: Record<string, string> = {};
+  if (address !== undefined) headers["x-remote-address"] = address;
+  if (proof !== null) headers["x-remote-secret"] = proof;
   return new Request("http://localhost/api/search", { headers });
 }
 
+beforeEach(() => {
+  process.env.REMOTE_SECRET = secret;
+});
+
+afterEach(() => {
+  delete process.env.REMOTE_SECRET;
+});
+
 describe("remoteAddress", () => {
-  it("accepts IPv4 and IPv6 addresses", () => {
+  it("accepts IPv4 and IPv6 addresses with the right secret", () => {
     expect(remoteAddress(from("203.0.113.7"))).toBe("203.0.113.7");
     expect(remoteAddress(from("::1"))).toBe("::1");
     expect(remoteAddress(from("::ffff:127.0.0.1"))).toBe("::ffff:127.0.0.1");
   });
 
-  it("uses unknown when the header is missing", () => {
+  it("uses unknown for a valid address without the secret", () => {
+    expect(remoteAddress(from("203.0.113.7", null))).toBe("unknown");
+  });
+
+  it("uses unknown for a valid address with a wrong secret", () => {
+    expect(remoteAddress(from("203.0.113.7", "guess"))).toBe("unknown");
+    expect(remoteAddress(from("203.0.113.7", ""))).toBe("unknown");
+  });
+
+  it("uses unknown when no secret is set on the server, even if the client sends an empty one", () => {
+    delete process.env.REMOTE_SECRET;
+    expect(remoteAddress(from("203.0.113.7", ""))).toBe("unknown");
+    expect(remoteAddress(from("203.0.113.7"))).toBe("unknown");
+  });
+
+  it("uses unknown when the address header is missing", () => {
     expect(remoteAddress(from())).toBe("unknown");
   });
 
@@ -24,7 +51,7 @@ describe("remoteAddress", () => {
   });
 
   it("ignores x-forwarded-for", () => {
-    const request = new Request("http://localhost/", { headers: { "x-forwarded-for": "1.2.3.4" } });
+    const request = new Request("http://localhost/", { headers: { "x-forwarded-for": "1.2.3.4", "x-remote-secret": secret } });
     expect(remoteAddress(request)).toBe("unknown");
   });
 });

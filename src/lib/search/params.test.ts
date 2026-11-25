@@ -132,6 +132,18 @@ describe("parseParams type errors", () => {
     }
   });
 
+  it("rejects format characters such as direction marks and zero-width spaces", () => {
+    for (const code of ["%E2%80%8E", "%E2%80%AE", "%E2%80%8B", "%EF%BB%BF"]) {
+      expect(bad(`q=a${code}b`)).toEqual({ field: "q", message: "q must not contain control characters" });
+      expect(bad(`location=a${code}b`).field).toBe("location");
+    }
+  });
+
+  it("passes on an error that is not a field error", () => {
+    const broken = { keys: () => { throw new TypeError("broken"); } } as unknown as URLSearchParams;
+    expect(() => parseParams(broken)).toThrow(new TypeError("broken"));
+  });
+
   it("rejects unknown keys and repeated keys", () => {
     expect(bad("foo=1")).toEqual({ field: "foo", message: "foo is not a known parameter" });
     expect(bad("q=a&q=b")).toEqual({ field: "q", message: "q must not be repeated" });

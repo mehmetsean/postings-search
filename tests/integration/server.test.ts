@@ -69,7 +69,7 @@ describe.skipIf(!enabled)("the real server", () => {
     await services.redis.flushdb();
     const statuses: number[] = [];
     for (let i = 0; i < 61; i += 1) {
-      const headers = { "x-forwarded-for": `203.0.113.${i}`, "x-remote-address": `198.51.100.${i}`, "x-real-ip": `192.0.2.${i}` };
+      const headers = { "x-forwarded-for": `203.0.113.${i}`, "x-remote-address": `198.51.100.${i}`, "x-remote-secret": "guess", "x-real-ip": `192.0.2.${i}` };
       statuses.push((await fetch(`${base}?pageSize=1`, { headers })).status);
     }
     expect(statuses.slice(0, 60).every((s) => s === 200)).toBe(true);

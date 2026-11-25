@@ -24,7 +24,7 @@ This returns `total` 2, the two postings that mention dbt, facets and highlighte
 
 `npm run services:up` starts Elasticsearch 8.15 and Redis 7 from `docker-compose.yml` on 127.0.0.1 and waits until both are healthy. It uses `docker compose` when the plugin exists and `docker-compose` otherwise. The Elasticsearch data folder is in memory, so the index is empty after a restart: run `npm run load-index` again. `ES_URL`, `REDIS_URL` and `ES_INDEX` change the addresses and the index name (defaults: `http://127.0.0.1:9200`, `redis://127.0.0.1:6379`, `postings`).
 
-`npm run dev` and `npm run start` run `server.mjs`, a small server around Next.js. It is required for the rate limit: it sets the `x-remote-address` header from the socket, and the route trusts only that header, and only when it is an IP address. Without `server.mjs`, or behind a reverse proxy, all callers share one rate limit bucket. The server has no login, so keep `HOST` on a loopback address (it warns otherwise).
+`npm run dev` and `npm run start` run `server.mjs`, a small server around Next.js. It is required for the rate limit: it sets the `x-remote-address` header from the socket, together with a secret header made at start, and the route trusts the address only when the secret matches and the value is an IP address. Without `server.mjs`, or behind a reverse proxy, all callers share one rate limit bucket. The server has no login, so keep `HOST` on a loopback address (it warns otherwise).
 
 If the index does not exist the API answers 500 `internal`. Run `npm run load-index` first. The load script refuses index names that do not start with `postings`.
 

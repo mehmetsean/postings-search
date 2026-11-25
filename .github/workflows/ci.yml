@@ -45,6 +45,7 @@ jobs:
           echo "DOCKER_CONFIG=$RUNNER_TEMP/docker-config" >> "$GITHUB_ENV"
           echo "DOCKER_HOST=unix://$HOME/.colima/default/docker.sock" >> "$GITHUB_ENV"
           echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+      - run: sh scripts/services.sh down
       - run: sh scripts/services.sh up
         timeout-minutes: 5
       - run: npm run test:integration

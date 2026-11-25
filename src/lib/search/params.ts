@@ -65,7 +65,7 @@ function oneOf<T extends string>(input: URLSearchParams, field: string, list: re
 }
 
 function noControl(field: string, raw: string): void {
-  if (/\p{Cc}/u.test(raw)) fail(field, "must not contain control characters");
+  if (/[\p{Cc}\p{Cf}]/u.test(raw)) fail(field, "must not contain control characters");
 }
 
 function text(input: URLSearchParams, field: string, min: number, max: number): string | undefined {
@@ -121,7 +121,7 @@ export function parseParams(input: URLSearchParams): ParseResult {
   try {
     return { ok: true, params: build(input) };
   } catch (error) {
-    const e = error as FieldError;
-    return { ok: false, field: e.field, message: e.message };
+    if (error instanceof FieldError) return { ok: false, field: error.field, message: error.message };
+    throw error;
   }
 }
