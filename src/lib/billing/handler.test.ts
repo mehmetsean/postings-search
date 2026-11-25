@@ -113,6 +113,80 @@ describe("handleWebhook", () => {
     expect(pulls).toBeLessThan(10);
   });
 
+  it("answers 408 at 10 seconds for a body stream that never sends and never ends, and cancels it", async () => {
+    vi.useFakeTimers();
+    const { db, store } = memory();
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const request = new Request("http://localhost/api/stripe/webhook", { method: "POST", body, duplex: "half" } as RequestInit);
+    let answer: Response | null = null;
+    void handleWebhook(request, webhookDeps(db)).then((response) => {
+      answer = response;
+    });
+    await vi.advanceTimersByTimeAsync(9999);
+    expect(answer).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    const done = answer as Response | null;
+    expect(done?.status).toBe(408);
+    expect(await done?.json()).toEqual({ error: "too_slow" });
+    expect(cancelled).toBe(true);
+    expect(store.size).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it("reads a slow body that ends at 9.998 seconds, and answers within 20 seconds when the write then hangs", async () => {
+    vi.useFakeTimers();
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const text = JSON.stringify(buildEvent("checkout.session.completed", uid, "evt_h11"));
+    const half = Math.floor(text.length / 2);
+    const parts = [text.slice(0, half), text.slice(half)].map((part) => new TextEncoder().encode(part));
+    function slowRequest(): Request {
+      let step = 0;
+      const body = new ReadableStream<Uint8Array>({
+        async pull(controller) {
+          await new Promise((done) => setTimeout(done, 4999));
+          controller.enqueue(parts[step] ?? new Uint8Array());
+          step += 1;
+          if (step === parts.length) controller.close();
+        },
+      });
+      return new Request("http://localhost/api/stripe/webhook", { method: "POST", body, duplex: "half", headers: { "stripe-signature": signBody(text, secret, now) } } as RequestInit);
+    }
+    const { db, store } = memory();
+    const good = handleWebhook(slowRequest(), webhookDeps(db));
+    await vi.advanceTimersByTimeAsync(9998);
+    expect(await (await good).json()).toEqual({ received: true, result: "applied" });
+    expect(store.get(`users/${uid}/entitlements/alerts`)).toMatchObject({ active: true });
+    const hung: Db = { doc: (path) => path, runTransaction: () => new Promise(() => {}) };
+    let answer: Response | null = null;
+    void handleWebhook(slowRequest(), webhookDeps(hung)).then((response) => {
+      answer = response;
+    });
+    await vi.advanceTimersByTimeAsync(19997);
+    expect(answer).toBeNull();
+    await vi.advanceTimersByTimeAsync(1);
+    expect((answer as Response | null)?.status).toBe(500);
+    spy.mockRestore();
+    vi.useRealTimers();
+  });
+
+  it("answers 400 for a body stream that fails", async () => {
+    const { db } = memory();
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        controller.error(new Error("broken"));
+      },
+    });
+    const request = new Request("http://localhost/api/stripe/webhook", { method: "POST", body, duplex: "half" } as RequestInit);
+    const response = await handleWebhook(request, webhookDeps(db));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "bad_body" });
+  });
+
   it("answers 400 for a Content-Length that is not a plain number, and 413 for a huge one", async () => {
     const { db } = memory();
     for (const length of ["abc", "-1", "1e3", "", "0x10", "9".repeat(16)]) {

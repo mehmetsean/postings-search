@@ -2,6 +2,7 @@ import Stripe from "stripe";
 
 export const toleranceSeconds = 300;
 export const maxBody = 65536;
+export const bodyWaitMs = 10000;
 
 export type Verified = { ok: true; event: unknown } | { ok: false; reason: "no header" | "bad signature" | "too old" | "in the future" };
 

@@ -2,7 +2,7 @@ import { withTimeout } from "../accounts/timeout";
 import { stripeWaitMs } from "./config";
 import { mapEvent } from "./events";
 import { applyAction, type Db } from "./record";
-import { maxBody, verifyWebhook } from "./webhook";
+import { bodyWaitMs, maxBody, verifyWebhook } from "./webhook";
 
 export type WebhookDeps = { secret: string; now: () => number; db: () => Db };
 
@@ -10,31 +10,44 @@ function reply(status: number, body: Record<string, string | boolean>): Response
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
 }
 
-type Body = { bytes: Uint8Array } | { status: 400 | 413 };
+type Body = { bytes: Uint8Array } | { status: 400 | 408 | 413; error: string };
 
-async function readBody(request: Request): Promise<Body> {
-  const length = request.headers.get("content-length");
-  if (length !== null && !/^[0-9]{1,15}$/.test(length)) return { status: 400 };
-  if (Number(length ?? 0) > maxBody) return { status: 413 };
-  const reader = request.body?.getReader();
+const tooLarge = { status: 413, error: "too_large" } as const;
+
+async function readAll(reader: ReadableStreamDefaultReader<Uint8Array>): Promise<Body> {
   const chunks: Uint8Array[] = [];
   let total = 0;
-  while (reader !== undefined) {
+  while (true) {
     const { done, value } = await reader.read();
     if (done) break;
     total += value.byteLength;
     if (total > maxBody) {
       await reader.cancel();
-      return { status: 413 };
+      return tooLarge;
     }
     chunks.push(value);
   }
   return { bytes: new Uint8Array(Buffer.concat(chunks)) };
 }
 
+async function readBody(request: Request): Promise<Body> {
+  const length = request.headers.get("content-length");
+  if (length !== null && !/^[0-9]{1,15}$/.test(length)) return { status: 400, error: "bad_length" };
+  if (Number(length ?? 0) > maxBody) return tooLarge;
+  const reader = request.body?.getReader();
+  if (reader === undefined) return { bytes: new Uint8Array() };
+  try {
+    return await withTimeout(readAll(reader), bodyWaitMs);
+  } catch (error) {
+    reader.cancel().catch(() => undefined);
+    if (error instanceof Error && error.message === "timeout") return { status: 408, error: "too_slow" };
+    return { status: 400, error: "bad_body" };
+  }
+}
+
 export async function handleWebhook(request: Request, deps: WebhookDeps): Promise<Response> {
   const body = await readBody(request);
-  if ("status" in body) return reply(body.status, { error: body.status === 413 ? "too_large" : "bad_length" });
+  if ("status" in body) return reply(body.status, { error: body.error });
   const checked = verifyWebhook(body.bytes, request.headers.get("stripe-signature"), deps.secret, deps.now());
   if (!checked.ok) {
     console.error("Billing webhook rejected:", checked.reason);
