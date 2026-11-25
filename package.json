@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "LicenseRef-Proprietary",
+  "engines": {
+    "node": ">=24"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -11,9 +14,9 @@
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run --coverage",
-    "e2e": "playwright test",
+    "e2e": "npm run build && playwright test",
     "dashes": "node scripts/check-dashes.mjs",
-    "check": "npm run lint && npm run typecheck && npm run test && npm run build && npm run e2e && npm run dashes"
+    "check": "npm run lint && npm run typecheck && npm run test && npm run e2e && npm run dashes"
   },
   "dependencies": {
     "next": "16.4.6",

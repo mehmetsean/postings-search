@@ -4,9 +4,18 @@
 
 - 24 postings, written by hand. All companies, places, salaries and texts are made up.
 - Synthetic data only. Every record has source "synthetic".
-- The shape follows the planned export of a separate synthetic posting generator, as described by data/schema/posting.schema.json.
+- The shape follows the planned export of a separate synthetic generator that is not public yet, as described by data/schema/posting.schema.json.
+- An NDJSON fixture is planned for step 2.
 - License: all rights reserved, same as the rest of the repository.
-- Check: `npm test` validates every record with the zod schema in src/lib/posting.ts.
+- Salaries are annual amounts in the currency of the record.
+
+Expected counts, counted by hand while writing the file:
+
+- 24 records, ids fx-0001 to fx-0024.
+- 3 records with null salaries: fx-0010, fx-0015, fx-0018.
+- 2 lead postings: fx-0005, fx-0015.
+
+Check: `npm test` validates every record with the zod schema in src/lib/posting.ts and asserts these counts and ids in src/lib/fixture.test.ts.
 
 ## data/schema/posting.schema.json
 

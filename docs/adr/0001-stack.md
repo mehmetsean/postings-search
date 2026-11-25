@@ -7,8 +7,8 @@ The app needs a web UI, an API route, typed data and tests that one person can e
 ## Options
 
 - Next.js App Router with TypeScript strict: one project for pages and API routes, server rendering from the fixture.
-- A separate Node API plus a single page app: two projects to build and run.
-- A UI component library for styling: faster first screens, but more code to explain.
+- A separate Node API plus a single page app: the API and the pages are split into separate parts.
+- A UI component library for styling: less styling code to write, more library code to explain.
 
 Test tools considered: Vitest with fast-check for unit and property tests, Playwright with axe for browser and accessibility checks.
 
@@ -16,10 +16,10 @@ Test tools considered: Vitest with fast-check for unit and property tests, Playw
 
 - Next.js App Router, TypeScript with strict and noUncheckedIndexedAccess, ESLint with the Next config.
 - Vitest, fast-check, Playwright and axe.
-- Plain CSS tokens in src/app/tokens.css instead of a UI library, so each part of the styling can be explained.
-- zod for the posting schema, with data/schema/posting.schema.json as the shared record shape. A test compares the two.
+- Plain CSS tokens in src/app/design.css instead of a UI library, so each part of the styling can be explained.
+- zod for the posting schema. The zod schema and data/schema/posting.schema.json are the two definitions of the record shape. A test compares them.
 
 ## Consequences
 
-- The posting schema is the only definition of the record shape. The loader is planned to switch to the real generator export without a code change.
+- Two definitions of the record shape exist, and the comparison test is the check that they agree. Loading a real generator export is planned to be tried in a later step.
 - Search, cache and the API route are planned for later steps.

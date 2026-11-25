@@ -1,11 +1,16 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
-test("home page shows the title and 10 items", async ({ page }) => {
+const fixture = JSON.parse(readFileSync("data/fixture/postings.json", "utf8")) as { title: string }[];
+const firstTen = fixture.slice(0, 10).map((p) => p.title);
+
+test("home page shows the heading and the first 10 fixture titles", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("postings-search");
-  await expect(page.locator("ul.titles li")).toHaveCount(10);
-  await expect(page.locator("ul.titles li").first()).toHaveText("Operations Analyst");
+  await expect(page.locator("ul.titles li")).toHaveText(firstTen);
+  expect(firstTen).toHaveLength(10);
+  expect(firstTen[0]).toBe("Operations Analyst");
 });
 
 test("home page has no axe violations", async ({ page }) => {

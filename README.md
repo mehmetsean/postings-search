@@ -2,36 +2,28 @@
 
 A small full-stack job posting search app for learning and portfolio use. It is planned to index synthetic postings in Elasticsearch, cache results in Redis and show them in a Next.js interface.
 
-Status: step 1 of 7, scaffold only. Built so far: the posting type and zod validator, a loader with clean errors, a fixture of 24 synthetic postings, a home page that lists the first 10 titles, tests and CI. Search is planned to come in later steps.
+Status: step 1 of 7, scaffold only. Built so far: the posting type and zod validator, a loader with clean errors, a JSON fixture of 24 synthetic postings, a home page that lists the first 10 titles, and tests. Search is planned to come in later steps. An NDJSON fixture is planned for step 2.
 
 ## Quickstart
 
 ```
 npm ci
+npx playwright install chromium
 npm run check
 npm run dev
 ```
 
 ## Checks
 
-`npm run check` runs these in order:
+Checked locally with npm run check: lint, type check, unit tests with coverage, build, browser tests, dash check. CI starts when the repo is public.
 
-1. `npm run lint`: ESLint with the Next config.
-2. `npm run typecheck`: `tsc --noEmit` with strict mode.
-3. `npm run test`: Vitest with coverage, 90 percent thresholds on `src/lib`.
-4. `npm run build`: Next.js production build.
-5. `npm run e2e`: Playwright smoke test with axe at 1280 and 390 pixel widths. Run `npx playwright install chromium` once if the browser is missing.
-6. `npm run dashes`: fails on en and em dash characters in tracked files.
+The browser tests need Chromium from `npx playwright install`. The `e2e` script builds the app first. The dash check scans tracked and new files, except package-lock.json and binary files, for en dash, em dash, minus sign, horizontal bar and zero-width characters.
 
 `docker-compose.yml` has Elasticsearch 8 and Redis 7 bound to 127.0.0.1 for local use. They are not used yet.
 
 ## Data
 
 All data is synthetic and hand written. See DATA.md.
-
-## CI
-
-CI runs on a self-hosted runner while the repository is private. It is planned to switch to hosted runners when the repository is public.
 
 ## License
 

@@ -20,13 +20,14 @@ const good: Posting = {
   description: "A short text.",
 };
 
-function parseError(input: unknown): string {
-  try {
-    parsePostings(input);
-  } catch (error) {
-    return (error as Error).message;
-  }
-  return "no error";
+function badAt(index: number, patch: Record<string, unknown>) {
+  const list: unknown[] = [good, { ...good, id: "test-0002-record" }, { ...good, id: "test-0003-record" }];
+  list[index] = { ...(list[index] as object), ...patch };
+  return list;
+}
+
+function withId(length: number): Posting {
+  return { ...good, id: "a".repeat(length) };
 }
 
 describe("parsePostings", () => {
@@ -37,56 +38,116 @@ describe("parsePostings", () => {
   });
 
   it("rejects a non array", () => {
-    expect(parseError({ postings: [] })).toBe("Postings must be a JSON array");
-    expect(parseError("text")).toBe("Postings must be a JSON array");
+    expect(() => parsePostings({ postings: [] })).toThrow(new Error("Postings must be a JSON array"));
+    expect(() => parsePostings("text")).toThrow(new Error("Postings must be a JSON array"));
   });
 
   it("rejects an empty array", () => {
-    expect(parseError([])).toBe("Postings array is empty");
+    expect(() => parsePostings([])).toThrow(new Error("Postings array is empty"));
   });
 
   it("names the record and field for a missing field", () => {
-    const bad: Record<string, unknown> = { ...good };
+    const bad: Record<string, unknown> = { ...good, id: "test-0003-record" };
     delete bad.title;
-    expect(parseError([good, good, bad])).toBe(
-      "Record 2, field title: Invalid input: expected string, received undefined",
+    expect(() => parsePostings([good, { ...good, id: "test-0002-record" }, bad])).toThrow(
+      new Error("Record 2, field title: Invalid input: expected string, received undefined"),
     );
   });
 
   it("names the field for a wrong type", () => {
-    expect(parseError([good, { ...good, salary_min: "50000" }])).toBe(
-      "Record 1, field salary_min: Invalid input: expected number, received string",
+    expect(() => parsePostings(badAt(1, { salary_min: "50000" }))).toThrow(
+      new Error("Record 1, field salary_min: Invalid input: expected number, received string"),
     );
   });
 
   it("rejects a record that is not an object", () => {
-    expect(parseError([good, 7])).toBe(
-      "Record 1, field (record): Invalid input: expected object, received number",
+    expect(() => parsePostings([good, 7])).toThrow(
+      new Error("Record 1, field (record): Invalid input: expected object, received number"),
     );
   });
 
   it("rejects an unknown key", () => {
-    expect(parseError([{ ...good, extra: 1 }])).toBe(
-      'Record 0, field (record): Unrecognized key: "extra"',
+    expect(() => parsePostings([{ ...good, extra: 1 }])).toThrow(
+      new Error('Record 0, field (record): Unrecognized key: "extra"'),
     );
   });
 
   it("rejects a bad enum value", () => {
-    expect(parseError([{ ...good, seniority: "boss" }])).toBe(
-      'Record 0, field seniority: Invalid option: expected one of "intern"|"junior"|"mid"|"senior"|"staff"|"lead"',
+    expect(() => parsePostings([{ ...good, seniority: "boss" }])).toThrow(
+      new Error(
+        'Record 0, field seniority: Invalid option: expected one of "intern"|"junior"|"mid"|"senior"|"staff"|"lead"',
+      ),
     );
   });
 
   it("rejects duplicate skills", () => {
-    expect(parseError([{ ...good, skills: ["sql", "sql"] }])).toBe(
-      "Record 0, field skills: Skills must be unique",
+    expect(() => parsePostings([{ ...good, skills: ["sql", "sql"] }])).toThrow(
+      new Error("Record 0, field skills: Skills must be unique"),
     );
   });
 
-  it("rejects an impossible date", () => {
-    expect(parseError([{ ...good, posted_date: "2026-13-01" }])).toBe(
-      "Record 0, field posted_date: Invalid ISO date",
+  it("rejects a duplicate id", () => {
+    expect(() => parsePostings(badAt(2, { id: "test-0001-record" }))).toThrow(
+      new Error("Record 2, field id: Duplicate id"),
     );
+  });
+
+  it("rejects salary min above salary max", () => {
+    expect(() => parsePostings([{ ...good, salary_min: 90, salary_max: 80 }])).toThrow(
+      new Error("Record 0, field salary_max: Salary min is above salary max"),
+    );
+  });
+
+  it("accepts equal salaries and one null salary", () => {
+    expect(parsePostings([{ ...good, salary_min: 80, salary_max: 80 }])).toHaveLength(1);
+    expect(parsePostings([{ ...good, salary_min: null, salary_max: 5 }])).toHaveLength(1);
+  });
+
+  it("accepts http and https urls only", () => {
+    expect(parsePostings([{ ...good, url: "http://example.com/a" }])).toHaveLength(1);
+    expect(() => parsePostings([{ ...good, url: "ftp://example.com/a" }])).toThrow(
+      new Error("Record 0, field url: Invalid URL"),
+    );
+    expect(() => parsePostings([{ ...good, url: "javascript:alert(1)" }])).toThrow(
+      new Error("Record 0, field url: Invalid URL"),
+    );
+  });
+});
+
+describe("parsePostings boundaries", () => {
+  it("checks the id length", () => {
+    expect(parsePostings([withId(8)])).toHaveLength(1);
+    expect(parsePostings([withId(64)])).toHaveLength(1);
+    expect(() => parsePostings([withId(7)])).toThrow(
+      new Error("Record 0, field id: Invalid string: must match pattern /^[a-z0-9-]{8,64}$/"),
+    );
+    expect(() => parsePostings([withId(65)])).toThrow(
+      new Error("Record 0, field id: Invalid string: must match pattern /^[a-z0-9-]{8,64}$/"),
+    );
+  });
+
+  it("checks the title length", () => {
+    expect(parsePostings([{ ...good, title: "x".repeat(200) }])).toHaveLength(1);
+    expect(() => parsePostings([{ ...good, title: "x".repeat(201) }])).toThrow(
+      new Error("Record 0, field title: Too big: expected string to have <=200 characters"),
+    );
+  });
+
+  it("checks the skills count", () => {
+    const skills = (n: number) => Array.from({ length: n }, (_, i) => `skill${i}`);
+    expect(parsePostings([{ ...good, skills: skills(40) }])).toHaveLength(1);
+    expect(() => parsePostings([{ ...good, skills: skills(41) }])).toThrow(
+      new Error("Record 0, field skills: Too big: expected array to have <=40 items"),
+    );
+  });
+
+  it("checks calendar dates", () => {
+    expect(parsePostings([{ ...good, posted_date: "2024-02-29" }])).toHaveLength(1);
+    for (const date of ["2026-02-30", "2026-02-29"]) {
+      expect(() => parsePostings([{ ...good, posted_date: date }])).toThrow(
+        new Error("Record 0, field posted_date: Invalid ISO date"),
+      );
+    }
   });
 });
 
@@ -99,8 +160,8 @@ const validRecord = fc.record({
   location: text(120),
   remote_policy: fc.constantFrom("onsite", "hybrid", "remote"),
   seniority: fc.constantFrom("intern", "junior", "mid", "senior", "staff", "lead"),
-  salary_min: fc.option(fc.nat(1000000), { nil: null }),
-  salary_max: fc.option(fc.nat(1000000), { nil: null }),
+  salary_min: fc.option(fc.nat(500000), { nil: null }),
+  salary_max: fc.option(fc.nat(500000), { nil: null }),
   currency: fc.constantFrom("USD", "EUR", "GBP"),
   skills: fc.uniqueArray(text(40), { maxLength: 10 }),
   years_experience: fc.option(fc.nat(40), { nil: null }),
@@ -110,13 +171,16 @@ const validRecord = fc.record({
   source: fc.constantFrom("synthetic", "greenhouse", "lever", "ashby"),
   url: fc.nat().map((n) => `https://example.com/jobs/${n}`),
   description: text(500),
+}).map((r) => {
+  const both = r.salary_min !== null && r.salary_max !== null && r.salary_min > r.salary_max;
+  return both ? { ...r, salary_min: r.salary_max, salary_max: r.salary_min } : r;
 });
 
 const fields = Object.keys(postingSchema.shape);
 
 describe("parsePostings properties", () => {
   it("accepts every generated valid record", () => {
-    fc.assert(fc.property(fc.array(validRecord, { minLength: 1, maxLength: 5 }), (list) => {
+    fc.assert(fc.property(fc.uniqueArray(validRecord, { minLength: 1, maxLength: 5, selector: (r) => r.id }), (list) => {
       expect(parsePostings(list)).toHaveLength(list.length);
     }));
   });
@@ -125,14 +189,27 @@ describe("parsePostings properties", () => {
     fc.assert(fc.property(validRecord, fc.constantFrom(...fields), (record, field) => {
       const bad: Record<string, unknown> = { ...record };
       delete bad[field];
-      expect(parseError([bad]).startsWith(`Record 0, field ${field}: `)).toBe(true);
+      expect(() => parsePostings([bad])).toThrow(new RegExp(`^Record 0, field ${field}: `));
     }));
   });
 
   it("rejects a record with one field retyped", () => {
     fc.assert(fc.property(validRecord, fc.constantFrom(...fields), (record, field) => {
       const bad: Record<string, unknown> = { ...record, [field]: true };
-      expect(parseError([bad]).startsWith(`Record 0, field ${field}: `)).toBe(true);
+      expect(() => parsePostings([bad])).toThrow(new RegExp(`^Record 0, field ${field}: `));
+    }));
+  });
+
+  it("returns or throws a clean error for any input", () => {
+    fc.assert(fc.property(fc.oneof(fc.anything(), fc.array(fc.anything())), (input) => {
+      try {
+        parsePostings(input);
+      } catch (error) {
+        expect(error).toBeInstanceOf(Error);
+        const message = (error as Error).message;
+        const top = ["Postings must be a JSON array", "Postings array is empty"];
+        expect(top.includes(message) || message.startsWith("Record ")).toBe(true);
+      }
     }));
   });
 });
