@@ -11,7 +11,8 @@ export default defineConfig({
     { name: "phone", use: { viewport: { width: 390, height: 844 } } },
   ],
   webServer: {
-    command: `npx next start -H 127.0.0.1 -p ${port}`,
+    command: "node server.mjs",
+    env: { NODE_ENV: "production", HOST: "127.0.0.1", PORT: String(port) },
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
     timeout: 60000,

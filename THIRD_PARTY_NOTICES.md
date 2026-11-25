@@ -8,6 +8,8 @@ node -e "const p=require('./package.json');for(const s of ['dependencies','devDe
 
 | Package | Version | License | Use |
 | --- | --- | --- | --- |
+| @elastic/elasticsearch | 8.15.3 | Apache-2.0 | runtime |
+| ioredis | 6.1.0 | MIT | runtime |
 | next | 16.4.6 | MIT | runtime |
 | react | 19.3.1 | MIT | runtime |
 | react-dom | 19.3.1 | MIT | runtime |
@@ -21,6 +23,7 @@ node -e "const p=require('./package.json');for(const s of ['dependencies','devDe
 | eslint | 9.39.5 | MIT | dev only, not distributed |
 | eslint-config-next | 16.4.6 | MIT | dev only, not distributed |
 | fast-check | 4.11.0 | MIT | dev only, not distributed |
+| tsx | 4.23.15 | MIT | dev only, not distributed |
 | typescript | 6.0.3 | Apache-2.0 | dev only, not distributed |
 | vitest | 5.1.1 | MIT | dev only, not distributed |
 

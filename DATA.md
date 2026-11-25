@@ -5,7 +5,6 @@
 - 24 postings, written by hand. All companies, places, salaries and texts are made up, and every url host is example.com or ends with .example, checked in src/lib/fixture.test.ts.
 - Synthetic data only. Every record has source "synthetic".
 - The shape follows the planned export of a separate synthetic generator that is not public yet, as described by data/schema/posting.schema.json.
-- An NDJSON fixture is planned for step 2.
 - License: all rights reserved, same as the rest of the repository.
 - Salaries are annual amounts by convention, in the currency of the record.
 - The salary order rule (salary_min not above salary_max) exists only in the zod schema, not in the JSON Schema file.
@@ -17,6 +16,16 @@ Expected counts, counted by hand while writing the file:
 - 2 lead postings: fx-0005, fx-0015.
 
 Check: `npm test` validates every record with the zod schema in src/lib/posting.ts and asserts these counts and ids in src/lib/fixture.test.ts.
+
+## data/fixture/postings.ndjson
+
+- The same 24 records as postings.json, in Elasticsearch bulk format: an action line (`{"index":{"_index":"postings","_id":"<id>"}}`) and then the document line, 48 lines in all. Converted from postings.json with a one-time Node command; nothing regenerates it.
+- The index name in the action line is ignored. The app uses its own index name.
+- License: all rights reserved, same as the rest of the repository.
+
+Check: `npm test` loads it with `loadBulk` in src/lib/bulk.ts and asserts that the records equal the ones in postings.json, in src/lib/bulk.test.ts. `npm run test:integration` loads it into Elasticsearch and asserts counts derived by hand from the records.
+
+Two integration tests add one extra synthetic posting in memory (id mx-0001-mixed-case, with a mixed-case skill and a script tag in its description). It is not stored in the repository data files.
 
 ## data/schema/posting.schema.json
 

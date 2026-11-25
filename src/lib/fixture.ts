@@ -6,7 +6,7 @@ import { parsePostings, type Posting } from "./posting";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const defaultFile = path.join(here, "..", "..", "data", "fixture", "postings.json");
 
-function readText(file: string): string {
+export function readText(file: string): string {
   try {
     return new TextDecoder("utf-8", { fatal: true }).decode(readFileSync(file));
   } catch {

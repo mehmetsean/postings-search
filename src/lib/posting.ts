@@ -5,7 +5,7 @@ export const seniorities = ["intern", "junior", "mid", "senior", "staff", "lead"
 export const currencies = ["USD", "EUR", "GBP"] as const;
 export const sources = ["synthetic", "greenhouse", "lever", "ashby"] as const;
 
-const hidden = /[\u200B-\u200F\u2060\uFEFF]/g;
+const hidden = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
 
 function isBlank(value: string): boolean {
   return value.replace(hidden, "").trim() === "";
@@ -68,11 +68,11 @@ function fieldName(path: PropertyKey[]): string {
   return path.length === 0 ? "(record)" : path.map(String).join(".");
 }
 
-function parseOne(record: unknown, index: number): Posting {
+export function parsePosting(record: unknown, where: string): Posting {
   const result = postingSchema.safeParse(record);
   if (result.success) return result.data;
   const first = result.error.issues.map(
-    (issue) => `Record ${index}, field ${fieldName(issue.path)}: ${issue.message}`,
+    (issue) => `${where}, field ${fieldName(issue.path)}: ${issue.message}`,
   )[0];
   throw new Error(first);
 }
@@ -86,7 +86,7 @@ export function parsePostings(json: unknown): Posting[] {
   }
   const seen = new Set<string>();
   return json.map((record, index) => {
-    const posting = parseOne(record, index);
+    const posting = parsePosting(record, `Record ${index}`);
     if (seen.has(posting.id)) {
       throw new Error(`Record ${index}, field id: Duplicate id`);
     }
