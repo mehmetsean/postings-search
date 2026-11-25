@@ -108,7 +108,7 @@ In this run the p50 of the scan (18.8 ms, one query at a time) is higher than th
 
 ## Accounts on the emulators
 
-Accounts use only the Firebase Emulator Suite with the project id `demo-postings-search`. Firebase runs only in the local emulator. No real Firebase project is used, and no sign-up or Google login is needed. The emulators need JDK 21. The CI workflow puts it on the path and prints `java -version` before the emulators start. The first start downloads the Firestore emulator file once to the Firebase cache folder. The emulator scripts pass `--non-interactive`.
+Accounts use only the Firebase Emulator Suite with the project id `demo-postings-search`. Firebase runs only in the local emulator. No real Firebase project is used, and no sign-up or Google login is needed. The emulators need JDK 21. While the repository is private, the CI runner provides JDK 21 and the workflow prints `java -version` before the emulators start. The first start downloads the Firestore emulator file once to the Firebase cache folder. The emulator scripts pass `--non-interactive`.
 
 1. Start the services and load the index as in the quickstart.
 2. In a second terminal run `npm run emulators`. It starts Auth on port 9099 and Firestore on port 8080, with the emulator UI off.
@@ -122,7 +122,7 @@ If the index does not exist the API answers 500 `internal`. Run `npm run load-in
 
 ## Checks
 
-`npm run check` runs lint, typecheck, unit, integration, rules, e2e, e2e:static and dashes. It is run locally before every push. The CI workflow runs the same steps on every pull request. Its GitHub-hosted path (ubuntu-latest, Node 24) has not run yet; it starts when the repository is public. `npm run bench` is not part of it. The emulators need JDK 21. The CI workflow puts it on the path and prints `java -version` before the emulators start. The integration tests need the services from `npm run services:up` and Docker. Ports, environment variables, the test databases, coverage thresholds, the browser tests and the dash check are described in [docs/checks.md](docs/checks.md).
+`npm run check` runs lint, typecheck, unit, integration, rules, e2e, e2e:static and dashes. It is run locally before every push. The CI workflow runs the same steps on every pull request. While the repository is private, it runs on a self-hosted runner. Its GitHub-hosted path (ubuntu-latest, Node 24) has not run yet; it starts when the repository is public. `npm run bench` is not part of it. The emulators need JDK 21. While the repository is private, the CI runner provides JDK 21 and the workflow prints `java -version` before the emulators start. The integration tests need the services from `npm run services:up` and Docker. Ports, environment variables, the test databases, coverage thresholds, the browser tests and the dash check are described in [docs/checks.md](docs/checks.md).
 
 ## Alerts plan with stripe-mock
 
