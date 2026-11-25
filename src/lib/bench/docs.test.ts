@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -50,6 +50,17 @@ describe("README numbers", () => {
     expect(quoted.length).toBeGreaterThanOrEqual(4);
     expect(printed.length).toBe(quoted.length);
     for (const row of quoted) expect(printed).toContainEqual(row);
+  });
+
+  it("says the same hit count on every benchmark query, as the file prints", () => {
+    const printed = /^agreement: (\d+) of (\d+) queries/m.exec(text);
+    expect(readme).toContain(`Elasticsearch and the in-memory scan return the same hit count on ${printed?.[1]} of ${printed?.[2]} benchmark queries.`);
+  });
+
+  it("points every relative markdown link in the README to a file that exists", () => {
+    const links = [...readme.matchAll(/\]\((?!https?:|#|mailto:)([^)#\s]+)/g)].map((m) => m[1] as string);
+    expect(links).toContain("docs/checks.md");
+    for (const link of links) expect(existsSync(path.join(root, link)), link).toBe(true);
   });
 
   it("says the hit count agreement the file prints", () => {

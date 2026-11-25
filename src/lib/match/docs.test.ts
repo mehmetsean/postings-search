@@ -130,6 +130,10 @@ describe("docs for resume matching", () => {
     for (const name of named) expect(existsSync(path.join(root, name)), name).toBe(true);
   });
 
+  it("prints the zero score footer line in the saved file", () => {
+    expect(saved).toContain("share only and overlap only drop postings with score 0, so a source posting that shares no skill with the resume gets no credit from them.");
+  });
+
   it("has the npm script and the docs folder the README names", () => {
     const scripts = (JSON.parse(read("package.json")) as { scripts: Record<string, string> }).scripts;
     expect(scripts["match-eval"]).toBe("tsx scripts/match-eval.ts");

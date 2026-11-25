@@ -120,6 +120,17 @@ describe("evaluate", () => {
     expect(result.tied).toBe(1);
   });
 
+  it("gives a source posting with no shared skill no credit from share only and overlap only", () => {
+    const base = postings[0] as Posting;
+    const list: Posting[] = [
+      { ...base, id: "aaaa-0001", skills: ["sql"] },
+      { ...base, id: "aaaa-0002", skills: ["kafka"] },
+    ];
+    const result = evaluate(list, [{ text: "sql", target: "aaaa-0002" }]);
+    expect(result.shareOnly).toEqual({ 1: 0, 5: 0, 10: 0 });
+    expect(result.overlap).toEqual({ 1: 0, 5: 0, 10: 0 });
+  });
+
   it("returns counts that grow with k and stay within the number of resumes", () => {
     const result = evaluate(postings, makeResumes(postings, 100, 9));
     for (const row of [result.matcher, result.shareOnly, result.overlap]) {
