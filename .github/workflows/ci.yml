@@ -20,6 +20,7 @@ jobs:
       COMPOSE_PROJECT_NAME: postings-search-ci
       ES_PORT: "19200"
       REDIS_PORT: "16379"
+      STRIPE_MOCK_PORT: "12911"
       ES_URL: http://127.0.0.1:19200
       REDIS_URL: redis://127.0.0.1:16379/1
       E2E_PORT: "13100"
