@@ -113,6 +113,31 @@ describe("handleWebhook", () => {
     expect(pulls).toBeLessThan(10);
   });
 
+  it("answers 413 at once for a too large stream whose cancel never finishes", async () => {
+    vi.useFakeTimers();
+    const { db } = memory();
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        controller.enqueue(new Uint8Array(maxBody + 1));
+      },
+      cancel() {
+        cancelled = true;
+        return new Promise<void>(() => undefined);
+      },
+    });
+    const request = new Request("http://localhost/api/stripe/webhook", { method: "POST", body, duplex: "half" } as RequestInit);
+    let answer: Response | null = null;
+    void handleWebhook(request, webhookDeps(db)).then((response) => {
+      answer = response;
+    });
+    await vi.advanceTimersByTimeAsync(100);
+    const done = answer as Response | null;
+    expect(done?.status).toBe(413);
+    expect(cancelled).toBe(true);
+    vi.useRealTimers();
+  });
+
   it("answers 408 at 10 seconds for a body stream that never sends and never ends, and cancels it", async () => {
     vi.useFakeTimers();
     const { db, store } = memory();
