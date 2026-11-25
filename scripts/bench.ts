@@ -35,10 +35,10 @@ function machineNote(): string {
   return `Mac, ${chip}, ${os.cpus().length} cores, ${memory} GB memory, macOS ${sh("sw_vers", ["-productVersion"])}`;
 }
 
-function scratchFolder(): string {
-  const scratch = process.env.TZ_SCRATCH;
-  if (scratch === undefined || scratch === "") throw new Error("TZ_SCRATCH is not set: the generated data goes there, not into the repo");
-  return path.join(scratch, "data", "postings-bench");
+function benchFolder(): string {
+  const folder = process.env.BENCH_DIR;
+  if (folder === undefined || folder === "") throw new Error("BENCH_DIR is not set: set it to a folder outside the repository for the 100000 generated records");
+  return folder;
 }
 
 function table(rows: [string, { count: number; p50: number; p95: number }][]): string {
@@ -72,7 +72,7 @@ async function main(): Promise<void> {
   const config = { ...configFromEnv(), index, redisUrl: process.env.REDIS_URL ?? "redis://127.0.0.1:6379/3" };
   const services = createServices(config);
   try {
-    const folder = scratchFolder();
+    const folder = benchFolder();
     mkdirSync(folder, { recursive: true });
     const records = generatePostings(count, seed);
     const file = path.join(folder, "postings.ndjson");
@@ -133,7 +133,7 @@ async function main(): Promise<void> {
     say(`machine: ${machineNote()}`);
     say(`node: ${process.version}`);
     say(`elasticsearch: ${info.version.number}, one node in a container, 512 MB heap, index ${index} deleted after the run`);
-    say(`records: ${count} synthetic postings, seed ${seed}, made by scripts/generate.ts into the scratch folder`);
+    say(`records: ${count} synthetic postings, seed ${seed}, made by scripts/generate.ts into BENCH_DIR`);
     say(`load: ${loadSeconds.toFixed(1)} s for the bulk load and refresh`);
     say(`queries: ${benchQueries.length} fixed queries, concurrency ${concurrency}, ${repeats} repeats each, through handleSearch (the route logic)`);
     say("");

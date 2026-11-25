@@ -27,6 +27,17 @@ Check: `npm test` loads it with `loadBulk` in src/lib/bulk.ts and asserts that t
 
 Two integration tests add one extra synthetic posting in memory (id mx-0001-mixed-case, with a mixed-case skill and a script tag in its description). It is not stored in the repository data files.
 
+## data/demo/postings.json
+
+- 2500 records made by `scripts/generate.ts` with seed 2026 (`npm run generate -- --count 2500 --seed 2026 --out data/demo --format json`). Names, places, salaries and texts come from small word lists in `src/lib/generate/generate.ts`. Company names start with Example, Sample, Demo or Placeholder, and every url host is example.com.
+- Synthetic data only. Every record has source "synthetic". Posted dates run from 2026-05-29 to 2026-11-24.
+- Between 8 and 9 percent of the records have null salaries, and records for places in the UK and Germany use GBP and EUR.
+- License: all rights reserved, same as the rest of the repository.
+
+Check: `npm test` makes records from a seed and validates them with the zod schema (`src/lib/generate/generate.test.ts`). `e2e-static/static.spec.ts` reads this file and counts hits with a plain regular expression scan, and expects the same counts on the page. The file is read by the static build only.
+
+Larger sets (the benchmark uses 100,000 records, seed 42) are generated on demand into a folder outside the repository and are not committed.
+
 ## data/schema/posting.schema.json
 
 JSON Schema of one posting record. A test compares its keys, enums, nullable fields and limits with the zod schema.

@@ -24,6 +24,7 @@ jobs:
       ES_URL: http://127.0.0.1:19200
       REDIS_URL: redis://127.0.0.1:16379/1
       E2E_PORT: "13100"
+      E2E_STATIC_PORT: "13201"
       RULES_AUTH_PORT: "19199"
       RULES_FIRESTORE_PORT: "18180"
       RULES_HUB_PORT: "14410"
@@ -70,6 +71,8 @@ jobs:
       - run: npm run test:rules
         timeout-minutes: 5
       - run: npm run e2e
+        timeout-minutes: 10
+      - run: npm run e2e:static
         timeout-minutes: 10
       - run: npm run dashes
       - if: ${{ always() }}

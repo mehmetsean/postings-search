@@ -22,7 +22,7 @@
     "emulators": "node scripts/emulators.mjs start",
     "test:rules": "node scripts/emulators.mjs exec rules npx vitest run --config vitest.rules.config.ts",
     "load-index": "tsx scripts/load-index.ts",
-    "check": "export STRIPE_MOCK_PORT=${STRIPE_MOCK_PORT:-12111} && npm run lint && npm run typecheck && npm run test && ES_URL=http://127.0.0.1:9200 REDIS_URL=redis://127.0.0.1:6379/1 npm run test:integration && npm run test:rules && npm run e2e && npm run dashes",
+    "check": "export STRIPE_MOCK_PORT=${STRIPE_MOCK_PORT:-12111} && npm run lint && npm run typecheck && npm run test && ES_URL=http://127.0.0.1:9200 REDIS_URL=redis://127.0.0.1:6379/1 npm run test:integration && npm run test:rules && npm run e2e && npm run e2e:static && npm run dashes",
     "send-event": "tsx scripts/send-event.ts",
     "generate": "tsx scripts/generate.ts",
     "build:static": "node scripts/build-static.mjs",
