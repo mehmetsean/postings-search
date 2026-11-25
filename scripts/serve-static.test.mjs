@@ -50,5 +50,7 @@ describe("createStaticServer", () => {
     const missing = await fetch(`${url}/postings-search/nope`);
     expect([missing.status, await missing.text()]).toEqual([404, "<p>gone</p>"]);
     expect((await fetch(`${url}/elsewhere`)).status).toBe(404);
+    const folder = await fetch(`${url}/postings-search/demo`);
+    expect([folder.status, await folder.text()]).toEqual([404, "<p>gone</p>"]);
   });
 });

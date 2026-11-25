@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parsePostings, postingSchema } from "../posting";
 import { parseBulk } from "../bulk";
+import { readFileSync } from "node:fs";
 import { baseDate, generatePostings, parseArgs, toJson, toNdjson } from "./generate";
 
 describe("generatePostings", () => {
@@ -43,10 +44,17 @@ describe("generatePostings", () => {
     expect(first?.url).toBe("https://example.com/jobs/gen-000001");
   });
 
+  it("rewrites the committed demo file byte for byte from its seed", () => {
+    const file = readFileSync(new URL("../../../data/demo/postings.json", import.meta.url), "utf8");
+    expect(toJson(generatePostings(2500, 2026))).toBe(file);
+  });
+
   it("rejects a bad count or seed", () => {
     expect(() => generatePostings(0, 1)).toThrow("count must be a whole number from 1 to 1000000");
     expect(() => generatePostings(1.5, 1)).toThrow("count must be a whole number from 1 to 1000000");
+    expect(() => generatePostings(1000001, 1)).toThrow("count must be a whole number from 1 to 1000000");
     expect(() => generatePostings(10, -1)).toThrow("seed must be a whole number from 0 to 4294967295");
+    expect(() => generatePostings(10, 4294967296)).toThrow("seed must be a whole number from 0 to 4294967295");
   });
 });
 

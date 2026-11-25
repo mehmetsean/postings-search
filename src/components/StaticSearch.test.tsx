@@ -15,6 +15,22 @@ afterEach(() => {
 });
 
 describe("StaticSearch", () => {
+  it.each([
+    ["text that is not JSON", "not json"],
+    ["JSON of the wrong shape", '{"postings": []}'],
+    ["an empty list", "[]"],
+  ])("shows the unavailable message for %s", async (_name, text) => {
+    vi.stubGlobal("fetch", async () => new Response(text));
+    render(<StaticSearch />);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Search is unavailable"));
+  });
+
+  it("shows the unavailable message when the file is missing", async () => {
+    vi.stubGlobal("fetch", async () => new Response("no", { status: 404 }));
+    render(<StaticSearch />);
+    await waitFor(() => expect(screen.getByRole("alert").textContent).toContain("Search is unavailable"));
+  });
+
   it("loads the demo file once and shows plain titles from the in-browser search", async () => {
     const text = readFileSync("data/fixture/postings.json", "utf8");
     const calls: string[] = [];

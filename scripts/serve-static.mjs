@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -29,8 +29,15 @@ export function resolveFile(pathname, base, root) {
   return file;
 }
 
-function send(response, status, file) {
-  const body = readFileSync(file);
+function readFileOrNull(file) {
+  try {
+    return statSync(file).isFile() ? readFileSync(file) : null;
+  } catch {
+    return null;
+  }
+}
+
+function send(response, status, file, body) {
   response.writeHead(status, { "content-type": types[path.extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
   response.end(body);
 }
@@ -39,9 +46,11 @@ export function createStaticServer(root, base) {
   return http.createServer((request, response) => {
     const { pathname } = new URL(request.url ?? "/", "http://local");
     const file = resolveFile(pathname, base, root);
-    if (file !== null && existsSync(file) && statSync(file).isFile()) return send(response, 200, file);
+    const found = file === null ? null : readFileOrNull(file);
+    if (file !== null && found !== null) return send(response, 200, file, found);
     const page = path.join(root, "404.html");
-    if (existsSync(page)) return send(response, 404, page);
+    const missing = readFileOrNull(page);
+    if (missing !== null) return send(response, 404, page, missing);
     response.writeHead(404, { "content-type": "text/plain" });
     response.end("Not found");
   });

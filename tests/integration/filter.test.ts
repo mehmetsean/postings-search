@@ -69,8 +69,10 @@ describe.skipIf(!enabled)("static filter against Elasticsearch", () => {
   });
 
   it("holds the fixture and the generated postings in both", async () => {
-    expect(docs).toHaveLength(324);
-    expect((await remote("pageSize=1")).total).toBe(324);
+    const want = loadFixture().length + extra.length;
+    expect(want).toBeGreaterThan(300);
+    expect(docs).toHaveLength(want);
+    expect((await remote("pageSize=1")).total).toBe(want);
   });
 
   it("gives the same hits, order, total and facets for filter-only queries", async () => {

@@ -129,6 +129,8 @@ test("shows an error when the demo file is missing and recovers on Try again", a
   await page.route("**/demo/postings.json", (route) => route.fulfill({ status: 404, body: "no" }));
   await page.goto("./");
   await expect(page.getByRole("alert").filter({ hasText: "Search is unavailable" })).toBeVisible();
+  expect(await violations(page)).toEqual([]);
+  await noOverflow(page);
   await page.unroute("**/demo/postings.json");
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(status(page)).toHaveText(statusFor(postings.length));
@@ -173,6 +175,7 @@ test("starts with the skip link, then the search box", async ({ page }) => {
 test("answers an unknown path with the not found page", async ({ page }) => {
   const response = await page.goto("./nope");
   expect(response?.status()).toBe(404);
+  await noOverflow(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
   await expect(page.getByRole("link", { name: "Back to search" })).toBeVisible();
   expect(await violations(page)).toEqual([]);
