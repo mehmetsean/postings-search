@@ -18,6 +18,16 @@ function bad(query: string) {
   return { field: result.field, message: result.message };
 }
 
+describe("parseParams zero-width q", () => {
+  it.each(["%E2%80%8B", "%E2%80%8B%E2%80%8C%E2%80%8D%E2%81%A0", "%20%E2%80%8B%20"])("treats %s as an empty q", (raw) => {
+    expect(good(`q=${raw}`).q).toBe("");
+  });
+
+  it("keeps zero-width characters inside a real word", () => {
+    expect(good("q=a%E2%80%8Db").q).toBe("a\u200Db");
+  });
+});
+
 describe("parseParams defaults and normalizing", () => {
   it("fills defaults for an empty query", () => {
     expect(good("")).toEqual({ q: "", skills: [], page: 1, pageSize: 20, sort: "relevance" });
