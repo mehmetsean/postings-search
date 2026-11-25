@@ -22,15 +22,18 @@
     "emulators": "node scripts/emulators.mjs start",
     "test:rules": "node scripts/emulators.mjs exec rules npx vitest run --config vitest.rules.config.ts",
     "load-index": "tsx scripts/load-index.ts",
-    "check": "npm run lint && npm run typecheck && npm run test && ES_URL=http://127.0.0.1:9200 REDIS_URL=redis://127.0.0.1:6379/1 npm run test:integration && npm run test:rules && npm run e2e && npm run dashes"
+    "check": "npm run lint && npm run typecheck && npm run test && ES_URL=http://127.0.0.1:9200 REDIS_URL=redis://127.0.0.1:6379/1 npm run test:integration && npm run test:rules && npm run e2e && npm run dashes",
+    "send-event": "tsx scripts/send-event.ts"
   },
   "dependencies": {
     "@elastic/elasticsearch": "8.15.3",
     "firebase": "13.4.0",
+    "firebase-admin": "14.5.1",
     "ioredis": "6.1.0",
     "next": "16.4.6",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "stripe": "23.2.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -46,7 +49,6 @@
     "eslint": "9.39.5",
     "eslint-config-next": "16.4.6",
     "fast-check": "4.11.0",
-    "firebase-admin": "14.5.1",
     "firebase-tools": "15.37.0",
     "jsdom": "31.0.1",
     "tsx": "4.23.15",

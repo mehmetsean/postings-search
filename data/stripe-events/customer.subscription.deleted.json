@@ -1,0 +1,20 @@
+{
+  "id": "evt_local_deleted_1",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1790000100,
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": { "id": null, "idempotency_key": null },
+  "type": "customer.subscription.deleted",
+  "data": {
+    "object": {
+      "id": "sub_local_1",
+      "object": "subscription",
+      "customer": "cus_local_1",
+      "livemode": false,
+      "metadata": { "uid": "demouser0000000000000000001" },
+      "status": "canceled"
+    }
+  }
+}

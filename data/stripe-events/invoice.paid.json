@@ -1,0 +1,19 @@
+{
+  "id": "evt_local_invoice_1",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1790000050,
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": { "id": null, "idempotency_key": null },
+  "type": "invoice.paid",
+  "data": {
+    "object": {
+      "id": "in_local_1",
+      "object": "invoice",
+      "customer": "cus_local_1",
+      "livemode": false,
+      "status": "paid"
+    }
+  }
+}
