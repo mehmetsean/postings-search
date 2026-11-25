@@ -38,8 +38,13 @@ describe("readState", () => {
   });
 
   it("removes control characters and cuts q at 200 characters", () => {
-    expect(readState("q=a%00b%0Ac").q).toBe("abc");
+    expect(readState("q=a%00b%07c").q).toBe("abc");
     expect(readState(`q=${"x".repeat(300)}`).q).toHaveLength(200);
+  });
+
+  it("turns a tab or a new line into a space before it strips controls", () => {
+    expect(readState("q=a%09b%0Ac%0D%0Ad").q).toBe("a b c d");
+    expect(readState("skills=a%0Ab,c%09d").skills).toEqual(["a b", "c d"]);
   });
 
   it("keeps at most 10 skills", () => {

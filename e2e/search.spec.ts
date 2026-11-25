@@ -143,20 +143,42 @@ test("an invalid URL value is ignored instead of breaking the page", async ({ pa
 });
 
 test("an older slow answer never replaces a newer one", async ({ page }) => {
+  let held = false;
+  let delivered = false;
   await page.route("**/api/search?q=sq&**", async (route) => {
+    held = true;
     const response = await route.fetch();
     await new Promise((resolve) => setTimeout(resolve, 1200));
-    await route.fulfill({ response });
+    await route.fulfill({ response }).catch(() => undefined);
+    delivered = true;
   });
   await page.goto("/");
   const box = page.getByRole("textbox", { name: "Search postings" });
   await box.fill("sq");
-  await page.waitForTimeout(400);
+  await expect.poll(() => held).toBe(true);
   await box.fill("sql");
   await expect(status(page)).toHaveText("16 postings found, page 1 of 2");
-  await page.waitForTimeout(1500);
+  await expect.poll(() => delivered, { timeout: 5000 }).toBe(true);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   await expect(status(page)).toHaveText("16 postings found, page 1 of 2");
   await expect(page.getByText("No postings match")).toHaveCount(0);
+});
+
+test("a page past the last page says so and links to page 1", async ({ page }) => {
+  await page.goto("/?q=sql&page=3");
+  await expect(page.getByText("Page 3 is past the last page")).toBeVisible();
+  await expect(status(page)).toHaveText("16 postings found");
+  await page.getByRole("link", { name: "Go to page 1" }).click();
+  await expect(status(page)).toHaveText("16 postings found, page 1 of 2");
+  await expect(page).toHaveURL(/\?q=sql$/);
+});
+
+test("Escape with an empty search adds no history entry", async ({ page }) => {
+  await page.goto("/");
+  await expect(status(page)).toHaveText("24 postings found, page 1 of 3");
+  const before = await page.evaluate(() => history.length);
+  await page.getByRole("textbox", { name: "Search postings" }).press("Escape");
+  expect(await page.evaluate(() => history.length)).toBe(before);
 });
 
 for (const [code, message] of [

@@ -17,7 +17,7 @@ The search page needs a place for its state (query, filters, page), a rule for w
 State:
 
 - Component state only: simple, but reload and the back button lose the search, and a search cannot be linked.
-- A state library (Redux, Zustand and similar): more code and one more dependency for five fields.
+- A state library (Redux, Zustand and similar): one more dependency to hold the nine search fields that the URL already carries.
 - The URL query string as the only state, read with `useSearchParams`: the page has one source of truth, and reload, back and links work without extra code. Chosen.
 
 When to call the API:
@@ -30,7 +30,7 @@ Slow older answers:
 
 - Ignore the problem: a slow answer for an older query can replace a newer one.
 - Abort the older request with `AbortController`, and also drop any answer whose request was aborted. Chosen. The second part covers a fetch that ignores the abort.
-- A request counter instead of abort: drops the answer but still lets the old request run.
+- A request counter instead of abort: drops the old answer, and the old request is not cancelled.
 
 Typing and history:
 
@@ -39,7 +39,7 @@ Typing and history:
 
 Styling:
 
-- A UI component library: less styling code, more library code to explain, and the design tokens already exist in `src/app/design.css`.
+- A UI component library: adds a dependency, and the design tokens already exist in `src/app/design.css`.
 - Plain CSS with the tokens. Chosen.
 
 Filters on a phone:
@@ -49,17 +49,17 @@ Filters on a phone:
 
 Posting page:
 
-- Read the fixture file on the server: it would not show the index.
+- Read the fixture file on the server: the page then shows the file, not the indexed data.
 - Read the document from Elasticsearch by id on the server, after checking the id against the posting id pattern. Chosen. A missing or invalid id gives a 404 page.
 
 ## Choice
 
 - `src/lib/ui/state.ts` reads and writes the query string. It drops values the API would reject, so every page built from a URL gives an API call that passes the API parser (a property test checks this). The page size of 10 is fixed in code and is not part of the URL.
 - `src/lib/ui/loader.ts` has the request loader (abort plus a guard on the answer) and a small debounce, both with no React in them, so a fake clock and a fake fetch test them.
-- `src/components/SearchApp.tsx` is the one client component with state. The filters and result items are plain components. The page, layout and posting page are server components. The loading flag is worked out from a key (query plus retry count) kept with the last answer, so no state is set inside an effect.
+- `src/components/SearchApp.tsx` is the one client component with state. The filters and result items are plain components. The page, layout and posting page are server components. The loading flag is derived, not set: it is true when the key (query plus retry count) of the last answer differs from the current key.
 - Highlight segments are rendered as React text, with `mark` elements for marked pieces. No HTML string is built.
 - The posting page passes the search back in a `from` value and rebuilds the back link through the same URL reader, so a changed `from` can only produce known parameters.
-- The browser tests start their own server and use Redis database 2, because 60 requests a minute per address is a real limit that a long test run would reach.
+- The browser tests start their own server (port from `E2E_PORT`), load the index `postings-e2e` and use Redis database 2, because 60 requests a minute per address is a real limit that a long test run would reach.
 
 ## Consequences
 

@@ -9,7 +9,7 @@ export default function Home() {
         <p className="lead">Search over synthetic job postings.</p>
       </header>
       <main id="main" tabIndex={-1}>
-        <Suspense fallback={<p role="status">Loading search</p>}>
+        <Suspense fallback={<p role="status">Loading results</p>}>
           <SearchApp />
         </Suspense>
       </main>

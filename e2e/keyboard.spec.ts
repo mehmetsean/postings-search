@@ -1,4 +1,4 @@
-import { expect, isPhone, status, test } from "./helpers";
+import { expect, isPhone, openFilters, status, test } from "./helpers";
 
 test("the skip link comes first and jumps to the main area", async ({ page }) => {
   await page.goto("/");
@@ -48,6 +48,36 @@ test("search, clear and filter with the keyboard only", async ({ page }, info) =
   }
   await expect(page).toHaveURL(/remote=remote/);
   await expect(status(page)).toHaveText("8 postings found, page 1 of 1");
+});
+
+test("every control can be reached with Tab and shows the 3 px focus ring", async ({ page }, info) => {
+  await page.goto("/");
+  await expect(status(page)).toHaveText("24 postings found, page 1 of 3");
+  await openFilters(page, info.project.name);
+  const total = await page.evaluate(() => {
+    const items = [...document.querySelectorAll<HTMLElement>("a[href], button, input, select")].filter(
+      (el) => el.getClientRects().length > 0 && !el.hasAttribute("disabled"),
+    );
+    items.forEach((el, i) => el.setAttribute("data-tab-id", String(i)));
+    return items.length;
+  });
+  expect(total).toBeGreaterThan(30);
+  const seen = new Set<string>();
+  const bad: string[] = [];
+  for (let i = 0; i < total + 5; i++) {
+    await page.keyboard.press("Tab");
+    const info2 = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      const id = el?.getAttribute("data-tab-id") ?? null;
+      const style = el ? getComputedStyle(el) : null;
+      return { id, label: el?.textContent?.trim() || el?.getAttribute("name") || el?.tagName || "", width: style?.outlineWidth, line: style?.outlineStyle };
+    });
+    if (info2.id === null) continue;
+    seen.add(info2.id);
+    if (info2.width !== "3px" || info2.line !== "solid") bad.push(info2.label);
+  }
+  expect(bad).toEqual([]);
+  expect(seen.size).toBe(total);
 });
 
 test("results are a list of links reachable with Tab", async ({ page }) => {

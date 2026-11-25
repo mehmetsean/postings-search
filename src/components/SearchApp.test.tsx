@@ -212,6 +212,76 @@ describe("SearchApp states", () => {
   });
 });
 
+describe("SearchApp edge cases", () => {
+  it("shows a set filter with count 0 when the facets do not list it", async () => {
+    nav.set("/?remote=hybrid");
+    render(<SearchApp />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    const chip = screen.getByRole("button", { name: "Hybrid (0)" });
+    expect(chip.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("says the page is past the last page and links to page 1", async () => {
+    nav.set("/?q=sql&page=3");
+    render(<SearchApp />);
+    reply(0, { ...body([], 16), page: 3 });
+    await flush();
+    expect(screen.getByText("Page 3 is past the last page")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to page 1" }).getAttribute("href")).toBe("/?q=sql");
+    expect(screen.getByRole("status").textContent).toBe("16 postings found");
+    expect(screen.queryByText("No postings match")).toBeNull();
+  });
+
+  it("does not push a history entry for Escape when the search is already empty", async () => {
+    render(<SearchApp />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    const box = screen.getByRole("textbox", { name: "Search postings" }) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "dbt" } });
+    fireEvent.keyDown(box, { key: "Escape" });
+    expect(box.value).toBe("");
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("keeps the typed text when a chip is clicked before the delay ends", async () => {
+    render(<SearchApp />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search postings" }), { target: { value: "dbt" } });
+    await act(async () => vi.advanceTimersByTimeAsync(100));
+    fireEvent.click(screen.getByRole("button", { name: "Remote (2)" }));
+    expect(nav.get()).toBe("q=dbt&remote=remote");
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(nav.replace).not.toHaveBeenCalled();
+  });
+
+  it("keeps the typed text when the sort changes before the delay ends", async () => {
+    render(<SearchApp />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search postings" }), { target: { value: "dbt" } });
+    fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "date" } });
+    expect(nav.get()).toBe("q=dbt&sort=date");
+  });
+
+  it("drops a waiting search when the address changes by navigation", async () => {
+    nav.set("/?q=old");
+    render(<SearchApp />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    const box = screen.getByRole("textbox", { name: "Search postings" }) as HTMLInputElement;
+    fireEvent.change(box, { target: { value: "newer" } });
+    act(() => nav.set("/?remote=remote"));
+    await act(async () => vi.advanceTimersByTimeAsync(1000));
+    expect(nav.replace).not.toHaveBeenCalled();
+    expect(nav.get()).toBe("remote=remote");
+    expect(box.value).toBe("");
+  });
+});
+
 describe("SearchApp typing", () => {
   async function settled() {
     render(<SearchApp />);

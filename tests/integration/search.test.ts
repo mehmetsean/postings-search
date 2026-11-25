@@ -244,6 +244,51 @@ describe.skipIf(!enabled)("search against Elasticsearch and Redis", () => {
       ]);
     });
 
+    it("keeps the posted date filter on every facet and drops only the remote filter", async () => {
+      const body = await json(deps, "postedWithin=30&remote=remote");
+      expect(body.total).toBe(5);
+      expect(body.facets.remote).toEqual([
+        { value: "hybrid", count: 6 },
+        { value: "onsite", count: 5 },
+        { value: "remote", count: 5 },
+      ]);
+      expect(body.facets.seniority).toEqual([
+        { value: "mid", count: 3 },
+        { value: "senior", count: 1 },
+        { value: "staff", count: 1 },
+      ]);
+    });
+
+    it("keeps a salary filter on every facet", async () => {
+      const body = await json(deps, "salaryMin=150000");
+      expect(body.total).toBe(5);
+      expect(body.facets.remote).toEqual([
+        { value: "remote", count: 4 },
+        { value: "hybrid", count: 1 },
+      ]);
+      expect(body.facets.seniority).toEqual([
+        { value: "senior", count: 3 },
+        { value: "lead", count: 1 },
+        { value: "staff", count: 1 },
+      ]);
+    });
+
+    it("narrows the skills facet with a chosen skill", async () => {
+      const body = await json(deps, "q=sql&skills=python");
+      expect(body.total).toBe(8);
+      const counts = Object.fromEntries(body.facets.skills.map((f) => [f.value, f.count]));
+      expect(counts.python).toBe(8);
+      expect(counts.sql).toBe(8);
+      expect(counts.dbt).toBe(2);
+      expect(counts.excel).toBe(1);
+      expect(counts["power bi"]).toBeUndefined();
+      expect(body.facets.remote).toEqual([
+        { value: "remote", count: 5 },
+        { value: "hybrid", count: 2 },
+        { value: "onsite", count: 1 },
+      ]);
+    });
+
     it("still counts skills under every filter", async () => {
       const body = await json(deps, "remote=remote&seniority=senior");
       expect(body.total).toBe(3);

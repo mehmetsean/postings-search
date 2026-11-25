@@ -48,6 +48,22 @@ describe.skipIf(!enabled)("the real server", () => {
     await services.close();
   });
 
+  it("warns on stderr when SEARCH_NOW is set", async () => {
+    const warned = await new Promise<string>((resolve, reject) => {
+      const probe = spawn(process.execPath, ["server.mjs"], {
+        env: { ...process.env, NODE_ENV: "development", PORT: String(port + 1), HOST: "127.0.0.1", SEARCH_NOW: "2026-11-24T00:00:00Z" },
+        stdio: ["ignore", "ignore", "pipe"],
+      });
+      const timer = setTimeout(() => reject(new Error("No warning")), 60000);
+      probe.stderr?.on("data", (chunk: Buffer) => {
+        clearTimeout(timer);
+        probe.kill();
+        resolve(chunk.toString());
+      });
+    });
+    expect(warned).toContain("Warning: SEARCH_NOW is set (2026-11-24T00:00:00Z)");
+  }, 120000);
+
   it("answers GET /api/search over HTTP", async () => {
     const response = await fetch(`${base}?q=dbt`, { signal: AbortSignal.timeout(100000) });
     const body = (await response.json()) as { total: number };

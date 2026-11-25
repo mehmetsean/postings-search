@@ -31,6 +31,7 @@ function whole(raw: string | null, min: number, max: number): number | undefined
 function readSkills(raw: string | null): string[] {
   if (raw === null) return [];
   const items = raw
+    .replace(/\s/g, " ")
     .replace(control, "")
     .split(",")
     .map((item) => item.trim().toLowerCase())
@@ -39,7 +40,7 @@ function readSkills(raw: string | null): string[] {
 }
 
 export function normalizeQ(raw: string): string {
-  return raw.replace(control, "").replace(/\s+/g, " ").trim().slice(0, 200).trim();
+  return raw.replace(/\s/g, " ").replace(control, "").replace(/ +/g, " ").trim().slice(0, 200).trim();
 }
 
 export function readState(search: string): UiState {

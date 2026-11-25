@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { postedLabel, remoteLabel, salaryText, seniorityLabel } from "./format";
+import { isHttpUrl, postedLabel, remoteLabel, salaryText, seniorityLabel } from "./format";
 
 describe("salaryText", () => {
   it("shows a range", () => {
@@ -21,6 +21,17 @@ describe("salaryText", () => {
 
   it("shows zero as a number, not as missing", () => {
     expect(salaryText(0, 0, "USD")).toBe("USD 0");
+  });
+});
+
+describe("isHttpUrl", () => {
+  it("accepts http and https", () => {
+    expect(isHttpUrl("https://example.com/a")).toBe(true);
+    expect(isHttpUrl("HTTP://example.com")).toBe(true);
+  });
+
+  it.each(["javascript:alert(1)", "data:text/html,x", "ftp://example.com", "//example.com", "", " https://example.com"])("rejects %j", (value) => {
+    expect(isHttpUrl(value)).toBe(false);
   });
 });
 

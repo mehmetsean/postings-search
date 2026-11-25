@@ -164,6 +164,19 @@ describe("createDebounce", () => {
     expect(seen).toEqual([]);
   });
 
+  it("pending shows the waiting value until it fires or is cancelled", () => {
+    vi.useFakeTimers();
+    const debounced = createDebounce((value: string) => value, 250);
+    expect(debounced.pending()).toBeUndefined();
+    debounced.call("a");
+    expect(debounced.pending()).toBe("a");
+    vi.advanceTimersByTime(250);
+    expect(debounced.pending()).toBeUndefined();
+    debounced.call("b");
+    debounced.cancel();
+    expect(debounced.pending()).toBeUndefined();
+  });
+
   it("cancel drops the waiting call", () => {
     vi.useFakeTimers();
     const seen: string[] = [];

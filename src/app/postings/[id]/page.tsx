@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { cache } from "react";
 import { fetchPosting } from "@/lib/search/byid";
 import { sharedGetDoc } from "@/lib/search/services";
-import { remoteLabel, salaryText, seniorityLabel } from "@/lib/ui/format";
+import { isHttpUrl, remoteLabel, salaryText, seniorityLabel } from "@/lib/ui/format";
 import { readState, stateToQuery } from "@/lib/ui/state";
 
 export const dynamic = "force-dynamic";
@@ -56,11 +56,13 @@ export default async function PostingPage({ params, searchParams }: Props) {
         </ul>
         <h2>Description</h2>
         <p>{posting.description}</p>
-        <p>
-          <a href={posting.url} rel="noopener noreferrer">
-            Original posting (synthetic)
-          </a>
-        </p>
+        {isHttpUrl(posting.url) ? (
+          <p>
+            <a href={posting.url} rel="noopener noreferrer">
+              Original posting (synthetic)
+            </a>
+          </p>
+        ) : null}
       </main>
       <footer>Synthetic data only. Learning and portfolio software.</footer>
     </div>

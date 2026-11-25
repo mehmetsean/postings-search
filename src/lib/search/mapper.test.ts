@@ -72,6 +72,11 @@ describe("toResponse", () => {
     expect(result.facets.seniority).toEqual([{ value: "mid", count: 11 }]);
   });
 
+  it("gives an empty list for a facet without a values key", () => {
+    const odd = { hits: es.hits, aggregations: { remote: {} } } as unknown as EsResponse;
+    expect(toResponse(odd, params, 0).facets.remote).toEqual([]);
+  });
+
   it("gives an empty list for a facet that is missing", () => {
     expect(toResponse(es, params, 0).facets.skills).toEqual([]);
     expect(toResponse({ hits: es.hits }, params, 0).facets.remote).toEqual([]);

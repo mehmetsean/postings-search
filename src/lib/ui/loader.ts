@@ -63,6 +63,9 @@ export function createDebounce<T>(fn: (value: T) => void, delayMs: number) {
       timer = setTimeout(flush, delayMs);
     },
     flush,
+    pending(): T | undefined {
+      return waiting === null ? undefined : waiting.value;
+    },
     cancel(): void {
       clear();
       waiting = null;

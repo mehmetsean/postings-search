@@ -53,7 +53,7 @@ export function mapHit(hit: EsHit): Record<string, unknown> {
 }
 
 function facet(es: EsResponse, name: string): Facet[] {
-  return (es.aggregations?.[name]?.values.buckets ?? []).map((b) => ({ value: b.key, count: b.doc_count }));
+  return (es.aggregations?.[name]?.values?.buckets ?? []).map((b) => ({ value: b.key, count: b.doc_count }));
 }
 
 export function toResponse(es: EsResponse, params: SearchParams, tookMs: number): SearchResponse {

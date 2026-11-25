@@ -28,7 +28,8 @@ function statusText(data: SearchData | null, error: boolean, loading: boolean): 
   if (error) return "Search failed";
   if (data === null) return "";
   const { total, page } = data;
-  if (total === 0 || data.hits.length === 0) return "0 postings found";
+  if (total === 0) return "0 postings found";
+  if (data.hits.length === 0) return `${total} ${total === 1 ? "posting" : "postings"} found`;
   const pages = Math.ceil(total / pageSize);
   return `${total} ${total === 1 ? "posting" : "postings"} found, page ${page} of ${pages}`;
 }
@@ -38,15 +39,15 @@ export function SearchApp() {
   const search = useSearchParams().toString();
   const state = useMemo(() => readState(search), [search]);
   const [text, setText] = useState(state.q);
-  const [seenQ, setSeenQ] = useState(state.q);
+  const [seenSearch, setSeenSearch] = useState(search);
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [retry, setRetry] = useState(0);
   const query = apiQuery(state);
   const key = `${query}#${retry}`;
 
-  if (seenQ !== state.q) {
-    setSeenQ(state.q);
+  if (seenSearch !== search) {
+    setSeenSearch(search);
     if (normalizeQ(text) !== state.q) setText(state.q);
   }
 
@@ -69,19 +70,29 @@ export function SearchApp() {
   );
 
   const typing = useMemo(
-    () => createDebounce((job: { value: string; base: UiState }) => go(withChange(job.base, { q: normalizeQ(job.value) }), "replace"), searchDelayMs),
+    () =>
+      createDebounce((job: { value: string; base: UiState }) => {
+        go(withChange(job.base, { q: normalizeQ(job.value) }), "replace");
+      }, searchDelayMs),
     [go],
   );
 
-  useEffect(() => () => typing.cancel(), [typing]);
+  const stopTyping = useCallback(() => typing.cancel(), [typing]);
+
+  useEffect(() => stopTyping, [stopTyping]);
+
+  useEffect(() => {
+    const waiting = typing.pending();
+    if (waiting !== undefined && normalizeQ(waiting.value) !== state.q) stopTyping();
+  }, [state.q, search, typing, stopTyping]);
 
   function change(patch: Partial<UiState>) {
-    typing.cancel();
-    go(withChange(state, patch), "push");
+    stopTyping();
+    go(withChange({ ...state, q: normalizeQ(text) }, patch), "push");
   }
 
   function clearAll() {
-    typing.cancel();
+    stopTyping();
     setText("");
     go(emptyState, "push");
   }
@@ -89,9 +100,9 @@ export function SearchApp() {
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.key !== "Escape") return;
     event.preventDefault();
-    typing.cancel();
+    stopTyping();
     setText("");
-    go(withChange(state, { q: "" }), "push");
+    if (state.q !== "") go(withChange(state, { q: "" }), "push");
   }
 
   const loading = answer?.key !== key;
@@ -108,7 +119,7 @@ export function SearchApp() {
         className="search-form"
         onSubmit={(event) => {
           event.preventDefault();
-          typing.cancel();
+          stopTyping();
           go(withChange(state, { q: normalizeQ(text) }), "push");
         }}
       >
@@ -170,7 +181,16 @@ export function SearchApp() {
             </div>
           )}
 
-          {data !== null && data.hits.length === 0 && !loading ? (
+          {data !== null && data.total > 0 && data.hits.length === 0 && !loading ? (
+            <div className="empty">
+              <p>Page {state.page} is past the last page</p>
+              <Link href={hrefFor({ ...state, page: 1 })} scroll={false}>
+                Go to page 1
+              </Link>
+            </div>
+          ) : null}
+
+          {data !== null && data.total === 0 && !loading ? (
             <div className="empty">
               <p>No postings match</p>
               <button type="button" onClick={clearAll}>
