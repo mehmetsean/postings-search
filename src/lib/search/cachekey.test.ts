@@ -6,23 +6,30 @@ import { parseParams } from "./params";
 function key(pairs: [string, string][]): string {
   const result = parseParams(new URLSearchParams(pairs));
   if (!result.ok) throw new Error(result.message);
-  return cacheKey(result.params);
+  return cacheKey(result.params, "postings");
 }
 
 describe("cacheKey", () => {
   it("has a hand-derived value for a full query", () => {
     const k = key([["q", " bi "], ["remote", "remote"], ["skills", "SQL,excel"], ["salaryMin", "5"]]);
-    expect(k).toBe('search:v1:["bi","remote",null,null,["excel","sql"],5,null,null,1,20,"relevance"]');
+    expect(k).toBe('search:v1:postings:["bi","remote",null,null,["excel","sql"],5,null,null,1,20,"relevance"]');
   });
 
   it("has a hand-derived value for an empty query", () => {
-    expect(key([])).toBe('search:v1:["",null,null,null,[],null,null,null,1,20,"relevance"]');
+    expect(key([])).toBe('search:v1:postings:["",null,null,null,[],null,null,null,1,20,"relevance"]');
   });
 
   it("is the same for q and location in other case or spacing", () => {
     expect(key([["q", "  Data   ANALYST "], ["location", "Denver  CO"]])).toBe(
       key([["q", "data analyst"], ["location", "denver co"]]),
     );
+  });
+
+  it("gives other keys for other indexes", () => {
+    const result = parseParams(new URLSearchParams("q=bi"));
+    if (!result.ok) throw new Error(result.message);
+    expect(cacheKey(result.params, "postings-a")).toBe('search:v1:postings-a:["bi",null,null,null,[],null,null,null,1,20,"relevance"]');
+    expect(cacheKey(result.params, "postings-a")).not.toBe(cacheKey(result.params, "postings-b"));
   });
 
   it("keeps a zero value apart from a missing one", () => {

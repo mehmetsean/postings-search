@@ -283,6 +283,31 @@ describe.skipIf(!enabled)("search against Elasticsearch and Redis", () => {
       }
     });
 
+    it("adds under 200 ms per request after the first when Redis is down", async () => {
+      const broken = openServices("postings-test", "redis://127.0.0.1:6390/1");
+      try {
+        const down = withClock(broken, "10.0.0.5");
+        expect((await get(down, "q=dbt")).status).toBe(200);
+        const fast = withClock(services, "10.0.0.6");
+        await get(fast, "q=sql");
+        let base = Infinity;
+        let slow = Infinity;
+        for (let i = 0; i < 3; i += 1) {
+          await services.redis.flushdb();
+          let t = performance.now();
+          await get(fast, "q=sql");
+          base = Math.min(base, performance.now() - t);
+          t = performance.now();
+          const response = await get(down, "q=sql");
+          slow = Math.min(slow, performance.now() - t);
+          expect(response.status).toBe(200);
+        }
+        expect(slow - base).toBeLessThan(200);
+      } finally {
+        await broken.close();
+      }
+    });
+
     it("answers 500 when the index does not exist", async () => {
       const missing = openServices("postings-test-no-such-index");
       try {

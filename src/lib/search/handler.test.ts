@@ -41,6 +41,7 @@ function fake(patch: Partial<Deps> = {}): Fake {
   const deps: Fake = {
     bodies,
     stored,
+    index: "postings",
     now: () => fixedNow,
     remoteAddress: () => "10.0.0.1",
     async search(body) {
@@ -192,6 +193,40 @@ describe("handleSearch errors", () => {
       message: "Search is not available",
       field: "",
     });
+  });
+
+  it("answers 503 and skips the cache when the search timed out", async () => {
+    const deps = fake({
+      async search() {
+        return { ...esAnswer, timed_out: true, _shards: { failed: 0 } };
+      },
+    });
+    const response = await handleSearch(get("q=intern"), deps);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("search_unavailable");
+    expect(deps.stored.size).toBe(0);
+  });
+
+  it("answers 503 and skips the cache when a shard failed", async () => {
+    const deps = fake({
+      async search() {
+        return { ...esAnswer, timed_out: false, _shards: { failed: 1 } };
+      },
+    });
+    const response = await handleSearch(get("q=intern"), deps);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error.code).toBe("search_unavailable");
+    expect(deps.stored.size).toBe(0);
+  });
+
+  it("caches a full answer with no failed shards", async () => {
+    const deps = fake({
+      async search() {
+        return { ...esAnswer, timed_out: false, _shards: { failed: 0 } };
+      },
+    });
+    expect((await handleSearch(get("q=intern"), deps)).status).toBe(200);
+    expect(deps.stored.size).toBe(1);
   });
 
   it("answers 500 when the index is missing", async () => {

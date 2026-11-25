@@ -73,11 +73,11 @@ Parameters are all optional, and repeated keys are not allowed:
 
 | name | type | rule |
 | --- | --- | --- |
-| q | string | 0 to 200 characters after normalizing, no control characters |
+| q | string | 0 to 200 characters after normalizing, no control characters (see below) |
 | remote | string | one of `onsite`, `hybrid`, `remote` |
 | seniority | string | one of `intern`, `junior`, `mid`, `senior`, `staff`, `lead` |
-| location | string | 1 to 80 characters after normalizing, no control characters |
-| skills | string | comma list, at most 10 items, each 1 to 40 characters |
+| location | string | 1 to 80 characters after normalizing, no control characters (see below) |
+| skills | string | comma list, at most 10 items, each 1 to 40 characters, no control characters (see below) |
 | salaryMin | integer | 0 to 10000000, USD per year |
 | salaryMax | integer | 0 to 10000000, not below salaryMin |
 | postedWithin | integer | days, 1 to 365 |
@@ -94,9 +94,11 @@ Filter rules:
 - `postedWithin` keeps postings with a posted date on or after today minus that many days, in UTC. The clock is injected and pinned in tests.
 - Responses show salary fields as null when the posting has none.
 
-Normalization: defaults filled; `q` and `location` trimmed, runs of whitespace collapsed to one space and lowercased; skills lowercased, deduplicated and sorted. These are the only normalizations. The cache key is built from the normalized parameters only, so parameter order and skill order do not matter.
+Control characters: `q`, `location` and `skills` reject Unicode category Cc (U+0000 to U+001F and U+007F to U+009F), the direction controls U+202A to U+202E and U+2066 to U+2069, and U+FEFF. No other character is rejected for this rule; the zero-width non-joiner U+200C and joiner U+200D are allowed because real text needs them (tested).
 
-Limits: `page * pageSize` is at most 1000. The rate limit is 60 requests per 60 seconds per remote address, as a fixed window counted in Redis. The address comes from the socket, set by `server.mjs` in the `x-remote-address` header, overwriting any value the client sent. `server.mjs` also adds a secret header, a new random value made at every start that a preset environment value cannot replace. The route accepts the address only when the secret matches and the value is an IP address; anything else counts as `unknown`, one shared bucket. Without `server.mjs`, or behind a reverse proxy, all callers share one bucket. The rate limit fails open when Redis is down. The route ignores request bodies. Methods other than GET get 405 (tested through the real server). The cache expires after 30 seconds, and a Redis failure skips the cache.
+Normalization: defaults filled; `q` and `location` trimmed, runs of whitespace collapsed to one space and lowercased; skills lowercased, deduplicated and sorted. These are the only normalizations. The cache key is `search:v1:<index>:` followed by the normalized parameters, so parameter order and skill order do not matter and two indexes never share an entry.
+
+Limits: `page * pageSize` is at most 1000. The rate limit is 60 requests per 60 seconds per remote address, as a fixed window counted in Redis. The address comes from the socket, set by `server.mjs` in the `x-remote-address` header, overwriting any value the client sent. `server.mjs` also adds a secret header, a new random value made at every start that a preset environment value cannot replace. The route accepts the address only when the secret matches and the value is an IP address; anything else counts as `unknown`, one shared bucket. Without `server.mjs`, or behind a reverse proxy, all callers share one bucket. The rate limit fails open when Redis is down. The route ignores request bodies. Methods other than GET get 405; HEAD and OPTIONS also send `Allow: GET`. The real server test checks POST, DELETE, HEAD and OPTIONS. The cache expires after 30 seconds, and a Redis failure skips the cache.
 
 Response 200:
 
@@ -125,12 +127,12 @@ Errors are always `{ "error": { "code": "", "message": "", "field": "" } }`:
 
 - 400 `invalid_param` for: unknown key, wrong type, out of range, repeated key, salaryMax below salaryMin, page times pageSize above 1000. `field` names the parameter.
 - 429 `rate_limited`, with a `Retry-After` header in seconds.
-- 503 `search_unavailable` when Elasticsearch cannot be reached. A Redis failure skips the cache and answers.
+- 503 `search_unavailable` when Elasticsearch cannot be reached, or when its answer has `timed_out` true or a failed shard. Such a partial answer is never cached. A Redis failure skips the cache and answers.
 - 500 `internal` for anything else, with no stack trace in the body. A missing index is one case: run `npm run load-index` first.
 
 ## Test plan
 
-Built (steps 1 and 2): unit tests for the posting validator, the fixture and NDJSON loaders, the parameter parser, the query builder, the highlight splitter, the response mapper, the cache key, the rate limit window boundary with a fake clock and the route handler with fake services. Property tests with fast-check cover the loader (random input loads or gives a clean error), the parameter parser (never throws, returns an object or a field error), the cache key (parameter order and skill order do not matter) and the query builder (only allowed clauses). Integration tests (`npm run test:integration`) run against real Elasticsearch and Redis in Docker, with every count derived by hand from the fixture: q, each filter, salary edges, null and non-USD salaries, a mixed-case skill found by the lowercase value, a script tag in a description returned as text, facet counts, paging with no gaps or repeats, a cache hit on a repeat, the 61st request limited (also through the real server with spoofed headers), Redis down failing open and Elasticsearch down giving 503. They skip with a message when `ES_URL` is not set; `npm run check` sets it.
+Built (steps 1 and 2): unit tests for the posting validator, the fixture and NDJSON loaders, the parameter parser, the query builder, the highlight splitter, the response mapper, the cache key, the rate limit window boundary with a fake clock and the route handler with fake services. Property tests with fast-check cover the loader (random input loads or gives a clean error), the parameter parser (never throws, returns an object or a field error), the cache key (parameter order and skill order do not matter) and the query builder (only allowed clauses). Integration tests (`npm run test:integration`) run against real Elasticsearch and Redis in Docker, with every count derived by hand from the fixture: q, each filter, salary edges, null and non-USD salaries, a mixed-case skill found by the lowercase value, a script tag in a description returned as text, facet counts, paging with no gaps or repeats, a cache hit on a repeat, the 61st request limited (also through the real server with spoofed headers), Redis down failing open and adding under 200 ms per request after the first, and Elasticsearch down giving 503. They skip with a message when `ES_URL` is not set; `npm run check` sets it.
 
 Planned:
 

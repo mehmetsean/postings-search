@@ -28,6 +28,7 @@ function makeRedis(url: string): Redis {
 
 async function ready(redis: Redis): Promise<void> {
   if (redis.status === "wait") await redis.connect();
+  else if (redis.status !== "ready") throw new Error("Redis not ready");
 }
 
 export function createServices(config: Config): Services {
@@ -35,6 +36,7 @@ export function createServices(config: Config): Services {
   const redis = makeRedis(config.redisUrl);
   redis.on("error", () => undefined);
   const deps: Deps = {
+    index: config.index,
     now: () => Date.now(),
     remoteAddress,
     async search(body) {

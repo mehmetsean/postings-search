@@ -2,7 +2,7 @@ import type { SearchParams } from "./params";
 
 export const cacheTtlSeconds = 30;
 
-export function cacheKey(p: SearchParams): string {
+export function cacheKey(p: SearchParams, index: string): string {
   const parts = [
     p.q,
     p.remote ?? null,
@@ -16,5 +16,5 @@ export function cacheKey(p: SearchParams): string {
     p.pageSize,
     p.sort,
   ];
-  return `search:v1:${JSON.stringify(parts)}`;
+  return `search:v1:${index}:${JSON.stringify(parts)}`;
 }

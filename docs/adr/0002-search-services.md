@@ -32,7 +32,7 @@ Caller address:
 ## Choice
 
 - `@elastic/elasticsearch` 8.15.3 with `maxRetries` 0, a 3 second request timeout and a 2 second search timeout in the query body. Each Redis call has a 0.5 second timeout.
-- `ioredis` with `lazyConnect`, a 500 ms connect and command timeout, and one retry per request. Every Redis call is wrapped in a try block in the cache and rate limit code, so a failure skips the cache. The rate limit fails open: when Redis is down, no request is limited.
+- `ioredis` with `lazyConnect`, a 500 ms connect and command timeout, and one retry per request. Only the first call waits for the connect. After that, a Redis call fails at once when the client is not ready, and ioredis reconnects in the background every 2 seconds, so a Redis outage adds under 200 ms per request (an integration test checks this). Every Redis call is wrapped in a try block in the cache and rate limit code, so a failure skips the cache. The rate limit fails open: when Redis is down, no request is limited.
 - `server.mjs` starts Next.js and sets `x-remote-address`. `npm run dev` and `npm run start` use it. The route accepts the address only when the secret header matches `REMOTE_SECRET` (compared in constant time) and the value is an IP address (`net.isIP`). Anything else, or no header, counts as `unknown`, so those callers share one bucket.
 - Connection errors, timeouts and 502, 503, 504 answers from Elasticsearch become the 503 `search_unavailable` answer. Other errors become 500 `internal` with no detail in the body.
 - The cache expires after 30 seconds. A longer expiry means staler results after a reload of the index; a shorter one means fewer hits.

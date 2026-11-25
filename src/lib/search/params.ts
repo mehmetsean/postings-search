@@ -65,7 +65,7 @@ function oneOf<T extends string>(input: URLSearchParams, field: string, list: re
 }
 
 function noControl(field: string, raw: string): void {
-  if (/[\p{Cc}\p{Cf}]/u.test(raw)) fail(field, "must not contain control characters");
+  if (/[\p{Cc}\u202A-\u202E\u2066-\u2069\uFEFF]/u.test(raw)) fail(field, "must not contain control characters");
 }
 
 function text(input: URLSearchParams, field: string, min: number, max: number): string | undefined {

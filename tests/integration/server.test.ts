@@ -60,6 +60,14 @@ describe.skipIf(!enabled)("the real server", () => {
     expect((await fetch(base, { method: "DELETE" })).status).toBe(405);
   });
 
+  it("answers 405 with Allow GET for HEAD and OPTIONS", async () => {
+    for (const method of ["HEAD", "OPTIONS"]) {
+      const response = await fetch(`${base}?q=dbt`, { method });
+      expect(response.status).toBe(405);
+      expect(response.headers.get("allow")).toBe("GET");
+    }
+  });
+
   it("answers 400 for an unknown parameter", async () => {
     const response = await fetch(`${base}?nope=1`);
     expect(response.status).toBe(400);

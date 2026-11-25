@@ -132,11 +132,20 @@ describe("parseParams type errors", () => {
     }
   });
 
-  it("rejects format characters such as direction marks and zero-width spaces", () => {
-    for (const code of ["%E2%80%8E", "%E2%80%AE", "%E2%80%8B", "%EF%BB%BF"]) {
+  it("rejects bidi controls and the byte order mark", () => {
+    const codes = ["%E2%80%AA", "%E2%80%AB", "%E2%80%AC", "%E2%80%AD", "%E2%80%AE", "%E2%81%A6", "%E2%81%A7", "%E2%81%A8", "%E2%81%A9", "%EF%BB%BF"];
+    for (const code of codes) {
       expect(bad(`q=a${code}b`)).toEqual({ field: "q", message: "q must not contain control characters" });
       expect(bad(`location=a${code}b`).field).toBe("location");
+      expect(bad(`skills=a${code}b`).field).toBe("skills");
     }
+  });
+
+  it("allows the zero-width joiner and non-joiner", () => {
+    expect(good("q=a%E2%80%8Cb").q).toBe("a\u200cb");
+    expect(good("q=a%E2%80%8Db").q).toBe("a\u200db");
+    expect(good("location=a%E2%80%8Db").location).toBe("a\u200db");
+    expect(good("skills=a%E2%80%8Cb").skills).toEqual(["a\u200cb"]);
   });
 
   it("passes on an error that is not a field error", () => {

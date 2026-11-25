@@ -9,6 +9,8 @@ export type EsHit = {
 export type EsBucket = { key: string; doc_count: number };
 
 export type EsResponse = {
+  timed_out?: boolean;
+  _shards?: { failed?: number };
   hits: { total: { value: number }; hits: EsHit[] };
   aggregations?: Record<string, { buckets: EsBucket[] }>;
 };
