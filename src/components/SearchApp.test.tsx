@@ -369,9 +369,22 @@ describe("SearchApp failures and paging", () => {
     reply(1, { error: { code: "x", message: "m", field: "" } }, 500);
     await flush();
     expect(screen.getByRole("status").textContent).toBe("Search failed");
+    expect(screen.getByRole("button", { name: "Remote" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Senior" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "sql" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Remote (2)" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "sql (2)" })).toBeNull();
+  });
+
+  it("shows the counts again after Try again succeeds", async () => {
+    render(<SearchApp />);
+    reply(0, { error: { code: "x", message: "m", field: "" } }, 500);
+    await flush();
+    expect(screen.queryByRole("button", { name: "Remote (2)" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    reply(1, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
     expect(screen.getByRole("button", { name: "Remote (2)" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Senior (2)" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "sql (2)" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("shows the error after 10 seconds with no answer", async () => {

@@ -161,7 +161,7 @@ export function SearchApp() {
             {count === 0 ? "Filters" : `Filters (${count})`}
           </button>
           <div id="filters-panel" className={filtersOpen ? "filters-panel open" : "filters-panel"}>
-            <Filters state={state} facets={facets} change={change} />
+            <Filters state={state} facets={facets} change={change} counts={error === null} />
           </div>
         </section>
 
