@@ -162,6 +162,25 @@ describe("SearchApp states", () => {
     expect(screen.getByRole("link", { name: "Next" }).getAttribute("href")).toBe("/?q=data&page=3");
   });
 
+  it("caps the page count and says so when results go past what can be paged", async () => {
+    nav.set("/?q=data&page=100");
+    render(<SearchApp />);
+    reply(0, { ...body([hit("fx-0001-a", "Data Analyst")], 2500), page: 100 });
+    await flush();
+    expect(screen.getByRole("status").textContent).toBe("Showing the first 1000 of 2500 postings, page 100 of 100");
+    expect(screen.queryByRole("link", { name: "Next" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Previous" }).getAttribute("href")).toBe("/?q=data&page=99");
+  });
+
+  it("offers Next before the cap and keeps the plain text at exactly 1000", async () => {
+    nav.set("/?q=data&page=99");
+    render(<SearchApp />);
+    reply(0, { ...body([hit("fx-0001-a", "Data Analyst")], 1000), page: 99 });
+    await flush();
+    expect(screen.getByRole("status").textContent).toBe("1000 postings found, page 99 of 100");
+    expect(screen.getByRole("link", { name: "Next" }).getAttribute("href")).toBe("/?q=data&page=100");
+  });
+
   it("builds chips from the facets and pushes a filter to the URL", async () => {
     render(<SearchApp />);
     reply(0, body([hit("fx-0001-a", "Data Analyst")]));

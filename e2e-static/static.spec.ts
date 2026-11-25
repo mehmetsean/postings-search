@@ -13,7 +13,9 @@ function hasWord(p: Posting, word: string): boolean {
 
 function statusFor(total: number): string {
   const word = total === 1 ? "posting" : "postings";
-  return total === 0 ? "0 postings found" : `${total} ${word} found, page 1 of ${Math.max(1, Math.ceil(total / 10))}`;
+  const pages = Math.max(1, Math.ceil(Math.min(total, 1000) / 10));
+  if (total > 1000) return `Showing the first 1000 of ${total} postings, page 1 of ${pages}`;
+  return total === 0 ? "0 postings found" : `${total} ${word} found, page 1 of ${pages}`;
 }
 
 function status(page: Page) {
@@ -89,6 +91,14 @@ test("sorts newest first and pages forward and back", async ({ page }) => {
   expect(second[0]).toBe(`Posted ${newest[10]?.posted_date}`);
   await page.goBack();
   await expect(page).not.toHaveURL(/page=2/);
+});
+
+test("stops paging at the API limit of 1000 results", async ({ page }) => {
+  expect(postings.length).toBeGreaterThan(1000);
+  await page.goto("./?page=100");
+  await expect(status(page)).toHaveText(`Showing the first 1000 of ${postings.length} postings, page 100 of 100`);
+  await expect(page.getByRole("link", { name: "Previous" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Next" })).toHaveCount(0);
 });
 
 test("keeps the search in the address bar over a reload and the back button", async ({ page }) => {

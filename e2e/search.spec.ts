@@ -3,6 +3,17 @@ import { expect, isPhone, noOverflow, openFilters, status, test } from "./helper
 
 const titles = (page: Page) => page.locator(".result-list .result-title");
 
+test("stops paging at the API limit of 1000 results", async ({ page }) => {
+  await page.route("**/api/search**", async (route) => {
+    const real = await route.fetch({ url: route.request().url().replace("page=100", "page=1") });
+    const body = (await real.json()) as Record<string, unknown>;
+    await route.fulfill({ response: real, json: { ...body, total: 2500, page: 100 } });
+  });
+  await page.goto("/?page=100");
+  await expect(status(page)).toHaveText("Showing the first 1000 of 2500 postings, page 100 of 100");
+  await expect(page.getByRole("link", { name: "Next" })).toHaveCount(0);
+});
+
 test("the first view lists 10 of 24 postings with facet counts", async ({ page }, info) => {
   await page.goto("/");
   await expect(status(page)).toHaveText("24 postings found, page 1 of 3");

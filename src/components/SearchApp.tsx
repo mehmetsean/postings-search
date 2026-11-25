@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { createDebounce, createLoader, searchDelayMs, type FetchFn, type LoadResult } from "@/lib/ui/loader";
 import type { SearchData } from "@/lib/ui/response";
-import { apiQuery, emptyState, normalizeQ, pageSize, readState, stateToQuery, withChange, type UiState } from "@/lib/ui/state";
+import { apiQuery, emptyState, normalizeQ, lastPage, maxWindow, pageSize, readState, stateToQuery, withChange, type UiState } from "@/lib/ui/state";
 import { Filters } from "./Filters";
 import { ResultItem } from "./ResultItem";
 import { SaveSearch } from "./SaveSearch";
@@ -64,7 +64,8 @@ function statusText(data: SearchData | null, error: boolean, loading: boolean): 
   const { total, page } = data;
   if (total === 0) return "0 postings found";
   if (data.hits.length === 0) return `${total} ${total === 1 ? "posting" : "postings"} found`;
-  const pages = Math.ceil(total / pageSize);
+  const pages = lastPage(total);
+  if (total > maxWindow) return `Showing the first ${maxWindow} of ${total} postings, page ${page} of ${pages}`;
   return `${total} ${total === 1 ? "posting" : "postings"} found, page ${page} of ${pages}`;
 }
 
@@ -156,7 +157,7 @@ export function SearchApp({ fetchFn = browserFetch, plainTitles = false, history
   const loading = answer?.key !== key;
   const data = answer?.data ?? null;
   const error = loading ? null : (answer?.error ?? null);
-  const pages = data === null ? 1 : Math.max(1, Math.ceil(data.total / pageSize));
+  const pages = data === null ? 1 : lastPage(data.total);
   const from = stateToQuery(state);
   const count = activeFilters(state);
 

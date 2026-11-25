@@ -1,6 +1,12 @@
 import { remotePolicies, seniorities } from "../posting";
 
 export const pageSize = 10;
+export const maxWindow = 1000;
+
+export function lastPage(total: number): number {
+  const reachable = Math.min(total, maxWindow);
+  return Math.max(1, Math.ceil(reachable / pageSize));
+}
 
 export type UiState = {
   q: string;

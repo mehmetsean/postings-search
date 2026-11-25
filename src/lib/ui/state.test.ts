@@ -1,9 +1,33 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { parseParams } from "../search/params";
-import { apiQuery, emptyState, normalizeQ, readSalary, readState, stateToQuery, withChange, pageSize, type UiState } from "./state";
+import { apiQuery, emptyState, normalizeQ, readSalary, readState, stateToQuery, withChange, pageSize, lastPage, maxWindow, type UiState } from "./state";
 
 const base: UiState = emptyState;
+
+describe("lastPage", () => {
+  it("rounds up and never gives less than 1", () => {
+    expect(lastPage(0)).toBe(1);
+    expect(lastPage(1)).toBe(1);
+    expect(lastPage(10)).toBe(1);
+    expect(lastPage(11)).toBe(2);
+    expect(lastPage(24)).toBe(3);
+  });
+
+  it("stops at the last page the API allows and that page is accepted by the API", () => {
+    expect(lastPage(maxWindow)).toBe(100);
+    expect(lastPage(maxWindow + 1)).toBe(100);
+    expect(lastPage(250000)).toBe(100);
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 5000000 }), (total) => {
+        const page = lastPage(total);
+        const parsed = parseParams(new URLSearchParams(`page=${page}&pageSize=${pageSize}`));
+        expect(parsed.ok).toBe(true);
+        expect(page).toBeLessThanOrEqual(100);
+      }),
+    );
+  });
+});
 
 describe("readState", () => {
   it("gives the empty state for an empty query string", () => {
