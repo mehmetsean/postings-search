@@ -1,26 +1,26 @@
 # postings-search spec (v0.1)
 
-Status: steps 1 to 3 of 7 are built (scaffold, search API, search page). Everything else below describes planned behavior unless it is written in the present tense.
+Status: steps 1 to 4 of 7 are built (scaffold, search API, search page, accounts). Everything else below describes planned behavior unless it is written in the present tense.
 
 ## Problem
 
-postings-search is one small full-stack job posting search app for learning and portfolio use. It indexes synthetic postings in Elasticsearch, answers filtered and ranked queries through one API route and caches results in Redis. A Next.js search page and posting page use that route. Check: `npm run check` runs lint, type check, unit tests with coverage, integration tests against Elasticsearch and Redis, browser tests and a dash check. `scripts/bench.ts` is planned to print the latency numbers quoted in the README.
+postings-search is one small full-stack job posting search app for learning and portfolio use. It indexes synthetic postings in Elasticsearch, answers filtered and ranked queries through one API route and caches results in Redis. A Next.js search page and posting page use that route, and a signed-in user can save postings and searches. Check: `npm run check` runs lint, type check, unit tests with coverage, integration tests against Elasticsearch and Redis, Firestore rules tests on the emulator, browser tests and a dash check. `scripts/bench.ts` is planned to print the latency numbers quoted in the README.
 
 ## User and reader
 
 - Reader: an engineer who reads the README, runs the demo and skims the tests.
-- User: a person who wants to try search, filters, saved items and alerts on a laptop with no accounts.
+- User: a person who wants to try search, filters, saved items and alerts on a laptop, with test accounts on a local emulator.
 - Not the user: anyone who needs live postings, real payments or a hosted service.
 
 ## MVP scope (v0.1)
 
 - Stack: Next.js App Router, TypeScript strict, ESLint, Vitest, fast-check, Playwright with axe, plain CSS design tokens, zod, the official Elasticsearch 8 client and ioredis. See docs/adr/0001-stack.md and docs/adr/0002-search-services.md.
-- Prerequisites: Node and Docker (any local engine) are needed. A JDK for the Firebase emulator is planned to be needed later.
+- Prerequisites: Node and Docker (any local engine) are needed. A JDK is needed for the Firebase emulators; the check was run with JDK 21.
 - Data: synthetic postings only. One TypeScript type `Posting` with a zod validator is the only definition of the shape in code. Fields: id, title, company, location, remote policy, seniority, salary min, salary max, currency, skills list, years of experience, posted date, source, url, description. The zod schema mirrors the posting schema of a separate synthetic generator that is not public yet; a test compares keys, enums and nullability to the repo copy at `data/schema/posting.schema.json`. The schema uses snake_case names; the response mapper turns them into camelCase and renames `remote_policy` to `remote`.
 - Input formats: the loader reads an Elasticsearch bulk NDJSON file (pairs of an action line and a document line; the app's own index name wins over the one in the action line). The same 24 records are also kept as a JSON file, and a test checks that both files hold the same records. The static demo is planned to read a small static JSON file.
 - Search: full text over title, skills and description; filters for remote policy, seniority, location, skills, salary range and posted date; facet counts; highlighted snippets; paging.
-- Local services: Elasticsearch and Redis in docker compose. Firebase Auth and Firestore in the Emulator Suite with project id `demo-postings-search` are planned. No accounts and no calls to outside services are planned.
-- Accounts: sign in on the emulator, saved postings and saved searches are planned. Firestore security rules are planned to let only the webhook path, through the Admin SDK, write the entitlement flag. Rules tests are planned to use @firebase/rules-unit-testing on the emulator.
+- Local services: Elasticsearch and Redis in docker compose. Firebase Auth and Firestore run in the Emulator Suite with project id `demo-postings-search`. No real Firebase project and no calls to outside services are used.
+- Accounts: sign in on the emulator, saved postings and saved searches (see the Accounts section and docs/adr/0004-accounts.md). Firestore security rules let only the Admin SDK write the entitlement document, and the billing webhook that calls it is planned. The rules tests use @firebase/rules-unit-testing on the emulator.
 - Alerts plan: a checkout flow against stripe-mock. Payloads are planned to be hand-written synthetic events in Stripe's event shape, signed with a local test secret. No Stripe CLI and no Stripe account. The webhook is planned to verify the signature and set an entitlement flag.
 - Static demo: a separate static build mode is planned for GitHub Pages, searched in the browser.
 - Resume matching (optional, last step): a text resume is planned to be parsed in the browser, with ranked postings and the reasons shown.
@@ -65,7 +65,7 @@ flowchart LR
   W --> FA
 ```
 
-Module boundaries: `lib/posting` (type and validator), `lib/bulk` (NDJSON loader), `lib/search/params` (parameters), `lib/search/query` (query builder), `lib/search/mapper` and `lib/search/highlight` (response), `lib/search/cachekey`, `lib/search/ratelimit`, `lib/search/handler` (the route logic, with every service passed in), `lib/search/services` (Elasticsearch and Redis clients) and `app/api/search/route.ts` (a thin wrapper). UI: `lib/ui/state` (URL state and salary input), `lib/ui/loader` (request, abort and debounce), `lib/ui/response` (answer shape check and error messages), `lib/ui/format` (display text), `lib/search/byid` (get one posting), `components/` (the search box, filters, results and highlight rendering) and `app/page.tsx` and `app/postings/[id]/page.tsx` (pages). Planned: `lib/filter` (pure filter logic shared by server and static modes).
+Module boundaries: `lib/posting` (type and validator), `lib/bulk` (NDJSON loader), `lib/search/params` (parameters), `lib/search/query` (query builder), `lib/search/mapper` and `lib/search/highlight` (response), `lib/search/cachekey`, `lib/search/ratelimit`, `lib/search/handler` (the route logic, with every service passed in), `lib/search/services` (Elasticsearch and Redis clients) and `app/api/search/route.ts` (a thin wrapper). UI: `lib/ui/state` (URL state and salary input), `lib/ui/loader` (request, abort and debounce), `lib/ui/response` (answer shape check and error messages), `lib/ui/format` (display text), `lib/search/byid` (get one posting), `components/` (the search box, filters, results and highlight rendering) and `app/page.tsx` and `app/postings/[id]/page.tsx` (pages). Accounts: `lib/accounts/model` (data model and limits), `lib/accounts/config` (emulator switch), `lib/accounts/messages`, `lib/accounts/entitlement` (the Admin SDK writer), `lib/accounts/firebase` and `lib/accounts/store` (the only files that call the client SDK), `components/AccountProvider` (the only component that uses them) and `components/AccountContext` with the bar, sign-in form, save button, save-search form and saved lists, plus `app/signin/page.tsx` and `app/saved/page.tsx`. Planned: `lib/filter` (pure filter logic shared by server and static modes).
 
 ## API contract: GET /api/search
 
@@ -144,15 +144,27 @@ Design choices are in docs/adr/0003-search-ui.md. Each line names the test that 
 - Keyboard and screen readers: a skip link comes first, every control can be reached with Tab, the focus ring is 3 pixels wide from the design tokens, results are a list of links, and the status line is a live region that says the result count. `e2e/keyboard.spec.ts` walks every control with Tab at 1280 and 390 pixels and checks the ring width on each.
 - Phone layout at 390 pixels: the filters sit behind a Filters button (`aria-expanded`), and the page has no horizontal scroll, also with the filters open and a 40 character skill chip, a 200 character query, the error state, a posting page and the 404 page. axe finds no violations on the search page, the empty state, the error state, a posting page and the 404 page at 1280 and 390 pixels. `e2e/search.spec.ts` checks the Filters button and each of these overflow cases, and `e2e/axe.spec.ts` the axe results.
 
+## Accounts
+
+Design choices are in docs/adr/0004-accounts.md. Each line names the test that checks it.
+
+- The account features exist only when `NEXT_PUBLIC_USE_EMULATORS` is set when the app is built or started. Without it there is no account bar, no Save button and no save-search form, `/signin` and `/saved` give the 404 page, and search works as before (`src/components/AccountBar.test.tsx`, `src/components/SaveButton.test.tsx`, `src/components/SearchApp.test.tsx`, `src/lib/accounts/config.test.ts`).
+- Sign in: `/signin` has email and password with Sign in and Create account, and a Continue as guest button (anonymous sign-in). Wrong password, an email that is already used and a weak password show a plain message (`src/components/SignInForm.test.tsx`, `src/lib/accounts/messages.test.ts`, `e2e/accounts.spec.ts`). A bar above the page shows "Signed in as" with the email and a Sign out button, and a Saved link (`e2e/accounts.spec.ts`).
+- Saved postings: a Save button on each result and on the posting page, named with the posting title. The button reads "Remove from saved" for a saved posting. The Saved page lists them as links to the posting page, with a Remove button. They are still there after a reload (`src/components/SaveButton.test.tsx`, `e2e/accounts.spec.ts`).
+- Saved searches: "Save this search" stores a name and the current address bar query. The query goes through the search page URL reader, so unknown and invalid values are dropped, and the page number is reset to 1. The Saved page lists them as links that reopen the search. A user can keep 20 saved searches, and the 21st shows "You can save 20 searches. Remove one first." (`src/lib/accounts/model.test.ts`, `src/components/SaveSearch.test.tsx`, `e2e/accounts.spec.ts`).
+- Sign out removes the Saved link and the saved items from the page, and `/saved` then asks to sign in (`e2e/accounts.spec.ts`). Another user does not see the saved items (`e2e/accounts.spec.ts`, `tests/rules/rules.test.ts`).
+- Rules: the owner can read, create, update and delete the items above. Another user and a signed-out visitor cannot. Documents with an extra key, a missing key, a wrong type, empty or too long text, a posting id that differs from the document id or a time chosen by the client are denied. Saved search ids other than `s1` to `s20` are denied, and every other path is denied (`tests/rules/rules.test.ts`).
+- Entitlement: `users/{uid}/entitlements/alerts` can be read by its owner and written only by the Admin SDK. A client create, update and delete fail, also for the owner (`tests/rules/rules.test.ts`). `setAlertsEntitlement` is the writer, and it rejects a uid that could change the path (`src/lib/accounts/entitlement.test.ts`). No page reads the flag yet.
+- Accessibility: axe finds no violations on the sign-in page and the Saved page (with items and with 60 character values and a long email) at 1280 and 390 pixels, neither page has horizontal scroll at 390 pixels, and every control on both pages can be reached with Tab and shows the 3 pixel focus ring (`e2e/accounts.spec.ts`).
+
 ## Test plan
 
-Built (steps 1 to 3): unit tests for the posting validator, the fixture and NDJSON loaders, the parameter parser, the query builder, the highlight splitter, the response mapper, the cache key, the rate limit window boundary with a fake clock and the route handler with fake services. Property tests with fast-check cover the loader (random input loads or gives a clean error), the parameter parser (never throws, returns an object or a field error), the cache key (parameter order and skill order do not matter) and the query builder (only allowed clauses). Integration tests (`npm run test:integration`) run against real Elasticsearch and Redis in Docker, with every count derived by hand from the fixture: q, each filter, salary edges, null and non-USD salaries, a mixed-case skill found by the lowercase value, a script tag in a description returned as text, facet counts, paging with no gaps or repeats, a cache hit on a repeat, the 61st request limited (also through the real server with spoofed headers), Redis down failing open and adding under 200 ms per request after the first, and Elasticsearch down giving 503. They skip with a message when `ES_URL` is not set; `npm run check` sets it. Step 3 adds unit tests for the URL state, the loader with abort and debounce, the answer parser and the display text, component tests (Vitest with jsdom) for every page state, a get by id integration test, and Playwright tests against the real server at 1280 and 390 pixels: results as you type with counts derived by hand from the fixture, chips, paging, opening a posting and coming back, the empty state, error states by intercepting `/api/search`, keyboard-only use and axe.
+Built (steps 1 to 4): unit tests for the posting validator, the fixture and NDJSON loaders, the parameter parser, the query builder, the highlight splitter, the response mapper, the cache key, the rate limit window boundary with a fake clock and the route handler with fake services. Property tests with fast-check cover the loader (random input loads or gives a clean error), the parameter parser (never throws, returns an object or a field error), the cache key (parameter order and skill order do not matter) and the query builder (only allowed clauses). Integration tests (`npm run test:integration`) run against real Elasticsearch and Redis in Docker, with every count derived by hand from the fixture: q, each filter, salary edges, null and non-USD salaries, a mixed-case skill found by the lowercase value, a script tag in a description returned as text, facet counts, paging with no gaps or repeats, a cache hit on a repeat, the 61st request limited (also through the real server with spoofed headers), Redis down failing open and adding under 200 ms per request after the first, and Elasticsearch down giving 503. They skip with a message when `ES_URL` is not set; `npm run check` sets it. Step 3 adds unit tests for the URL state, the loader with abort and debounce, the answer parser and the display text, component tests (Vitest with jsdom) for every page state, a get by id integration test, and Playwright tests against the real server at 1280 and 390 pixels: results as you type with counts derived by hand from the fixture, chips, paging, opening a posting and coming back, the empty state, error states by intercepting `/api/search`, keyboard-only use and axe. Step 4 adds unit tests for the account data model (with a property test on the query limit), the emulator switch, the error messages and the entitlement writer, component tests for the account bar, sign-in form, save button, save-search form and saved lists, Firestore rules tests on the emulator (`npm run test:rules`, which starts the emulators itself and skips with a message when `FIRESTORE_EMULATOR_HOST` is not set) and Playwright tests for sign up, sign in, saving, reopening and sign out, run against the Auth and Firestore emulators on their own ports.
 
 Planned:
 
-- Unit: entitlement logic.
+- Unit: the webhook that sets the entitlement.
 - Property-based: the validator is planned to reject every record with one field removed or retyped.
-- Rules: Firestore rules tests on the emulator for the entitlement flag.
 - Static mode: a test is planned to check that static and server modes give the same hit sets for filter-only queries.
 - The loader is planned to be run once against the real generator export when it exists.
 
@@ -168,18 +180,19 @@ The static mode is planned to be a separate build that reuses `lib/filter` and s
 
 - Synthetic data only: ranking quality on real postings is not measured.
 - Relevance is Elasticsearch text scoring with field boosts, plus filters. No learning to rank is planned.
+- Accounts exist only on the local emulators. Passwords and saved items are lost when the emulators stop. Saved postings have no count limit, because rules cannot check the index; saved searches are limited to 20 by their ids.
 - Alerts are planned to cover checkout and entitlement only. No alert emails are planned.
 - Resume matching is planned to use keyword and skill overlap with listed reasons, with a hit rate planned to be measured on labeled synthetic data. It is not a hiring decision tool.
 - Latency numbers are planned to describe one Mac with one index size.
 
 ## Build plan (v0.1)
 
-Steps 1 to 3 form a walking skeleton that runs end to end, and all three are built. Every step is planned to update the README status line. The README says which checks run locally.
+Steps 1 to 4 are built. Steps 1 to 3 form a walking skeleton that runs end to end. Every step is planned to update the README status line. The README says which checks run locally.
 
 1. Scaffold (built): Next.js, TypeScript strict, lint, Vitest, Playwright, design tokens, docker compose for Elasticsearch and Redis, the posting type with validator and a JSON fixture, CI workflow.
 2. Search API route (built): index mapping (a lowercase normalizer on the skills keyword field), loader, query with filters, facets, highlighting and paging, validation, Redis cache, rate limit, integration tests in Docker.
 3. Search UI (built): results as you type, filter chips, posting page, loading, empty and error states, keyboard use, phone layout, axe checks.
-4. Accounts: Firebase emulator, saved postings and saved searches, rules tests.
+4. Accounts (built): Firebase emulator, sign in, saved postings and saved searches, rules tests.
 5. Billing: alerts plan, Stripe Checkout through stripe-mock, signed webhook sets the entitlement.
 6. Static demo mode, screenshots, load test numbers, README.
 7. Optional: resume matching, parsed in the browser, ranked matches with reasons.
