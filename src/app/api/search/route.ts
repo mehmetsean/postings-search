@@ -1,0 +1,8 @@
+import { handleSearch } from "@/lib/search/handler";
+import { sharedDeps } from "@/lib/search/services";
+
+export const dynamic = "force-dynamic";
+
+export function GET(request: Request): Promise<Response> {
+  return handleSearch(request, sharedDeps());
+}
