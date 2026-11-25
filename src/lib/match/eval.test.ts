@@ -37,6 +37,26 @@ describe("makeResumes", () => {
     expect(withDrop).toBeGreaterThan(20);
   });
 
+  it("keeps made years within 1 of the posting and gives years and level to only some resumes", () => {
+    const resumes = makeResumes(postings, 300, 8);
+    const byId = new Map(postings.map((p) => [p.id, p]));
+    let withYears = 0;
+    let withLevel = 0;
+    for (const resume of resumes) {
+      const target = byId.get(resume.target) as Posting;
+      const profile = parseResume(resume.text);
+      if (profile.years !== null) {
+        withYears += 1;
+        expect(Math.abs(profile.years - (target.years_experience ?? 0))).toBeLessThanOrEqual(1);
+      }
+      if (profile.seniority !== null) withLevel += 1;
+    }
+    expect(withYears).toBeGreaterThan(0);
+    expect(withYears).toBeLessThan(resumes.length);
+    expect(withLevel).toBeGreaterThan(0);
+    expect(withLevel).toBeLessThan(resumes.length);
+  });
+
   it("copes with a posting that has no years and keeps the constants the README quotes", () => {
     const none = postings.map((p) => ({ ...p, years_experience: null }));
     const resumes = makeResumes(none, 100, 6);
@@ -98,6 +118,17 @@ describe("evaluate", () => {
     expect(result.shareOnly).toEqual({ 1: 0.5, 5: 1, 10: 1 });
     expect(result.overlap).toEqual({ 1: 1, 5: 1, 10: 1 });
     expect(result.tied).toBe(1);
+  });
+
+  it("gives a source posting with no shared skill no credit from share only and overlap only", () => {
+    const base = postings[0] as Posting;
+    const list: Posting[] = [
+      { ...base, id: "aaaa-0001", skills: ["sql"] },
+      { ...base, id: "aaaa-0002", skills: ["kafka"] },
+    ];
+    const result = evaluate(list, [{ text: "sql", target: "aaaa-0002" }]);
+    expect(result.shareOnly).toEqual({ 1: 0, 5: 0, 10: 0 });
+    expect(result.overlap).toEqual({ 1: 0, 5: 0, 10: 0 });
   });
 
   it("returns counts that grow with k and stay within the number of resumes", () => {

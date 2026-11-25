@@ -6,7 +6,7 @@ updates:
       interval: weekly
     ignore:
       - dependency-name: "@elastic/elasticsearch"
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"] # client and server stay on one minor
       - dependency-name: ioredis
         update-types: ["version-update:semver-major"]
       - dependency-name: typescript
@@ -23,6 +23,6 @@ updates:
       interval: weekly
     ignore:
       - dependency-name: docker.elastic.co/elasticsearch/elasticsearch
-        update-types: ["version-update:semver-major"]
+        update-types: ["version-update:semver-major", "version-update:semver-minor"] # client and server stay on one minor
       - dependency-name: redis
         update-types: ["version-update:semver-major"]

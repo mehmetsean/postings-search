@@ -4,7 +4,15 @@
 
 A small full-stack job posting search app for learning and portfolio use. It indexes synthetic postings in Elasticsearch, answers filtered and ranked queries through `GET /api/search` and caches results in Redis. A Next.js search page and posting page sit on top of that API. On the Firebase emulators a signed-in user can save postings and searches and switch on an alerts plan through a checkout against stripe-mock. Firebase runs only in the local emulator. No real Firebase project is used, and nothing leaves the laptop. The first emulator start downloads the emulator file once.
 
-Status: steps 1 to 7 of 7. Built so far: the posting type and zod validator, loaders with clean errors for a JSON fixture and a bulk NDJSON fixture of 24 synthetic postings, the Elasticsearch index mapping and a load script, the search API (parameter parsing, query builder, facets, highlights, paging, Redis cache, rate limit, error codes), the search page (results as you type, filter chips, sort, paging, loading, empty and error states, keyboard use, phone layout), the posting page at `/postings/<id>`, accounts on the Firebase Emulator Suite (sign in, saved postings, saved searches, Firestore security rules with rules tests, a server-only alerts entitlement document), billing (an alerts page, checkout through stripe-mock, a signed webhook that sets the entitlement, event id idempotency), the pure filter logic in `src/lib/filter`, a seeded generator of synthetic postings, a static demo build that searches a prebuilt JSON file in the browser, a benchmark script with its saved output, resume matching in the static build (a page that parses a pasted resume in the browser and ranks the demo postings with reasons, and a script that measures its hit rate on synthetic resumes), and tests. See docs/spec.md for the API contract, docs/adr/0003-search-ui.md for the page design, docs/adr/0004-accounts.md for accounts, docs/adr/0005-billing.md for billing and docs/adr/0006-static-demo-and-benchmark.md for the static demo and the benchmark, and docs/adr/0007-resume-matching.md for resume matching.
+Status: steps 1 to 7 of 7. See docs/spec.md for what is built, the API contract and the limits, and docs/adr for the design choices.
+
+## Numbers
+
+All numbers are from synthetic data, saved from one run on one Mac (`docs/bench/2026-11-24.txt`, `docs/eval/match.txt`).
+
+- Search route, no cache, one at a time, 100,000 postings: p50 3.4 ms. With a Redis cache hit: p50 0.5 ms.
+- Resume matcher hit@10 on 500 synthetic resumes: 0.239, against 0.144 for share only.
+- Elasticsearch and the in-memory scan return the same hit count on 20 of 20 benchmark queries.
 
 ## Quickstart
 
@@ -62,6 +70,7 @@ How it reads and scores (the rules are in `docs/spec.md` and the choices in `doc
 
 - It looks for the 33 skill words that the generator uses, ignoring case and only as whole words.
 - Years are the largest whole number followed by `year` or `years`, and the level is the highest level word found.
+- False readings exist: `lead` and `staff` count as a level even as a verb (`I lead a team`), and the largest number before `years` wins, so `25 years old` reads as 25 years.
 - The score is 0.6 for the share of the posting's skills that the resume has, 0.25 for the years fit and 0.15 for the level fit, with 0.5 when a number or a level is missing.
 
 `npm run match-eval` measures how often the posting a resume was built from comes back in the top 1, 5 and 10, counting ties fairly. It makes 500 synthetic resumes with seed 7 from the 2500 demo postings, keeps about three quarters of each posting's skills, adds one to three noise skills, and compares the matcher with two skills-only baselines (the share of the posting's skills that the resume has, and the count of shared skills) and with random order. The hit@k numbers are expected values: postings with equal scores share the places at the cut, so a tie does not depend on the id order. The run below is saved in `docs/eval/match.txt` with its date and command. Nothing reruns it automatically, and `src/lib/match/docs.test.ts` checks that the table is the saved file and that the saved file is what the code prints.
@@ -90,7 +99,7 @@ The matcher is above both skills-only rows at every k, and all three are above r
 | scan in memory, one at a time | 300 | 18.8 | 26.2 |
 <!-- bench:end -->
 
-In this run the p50 of the scan (18.8 ms, one query at a time) is higher than the p50 of every route row, so the scan is not quicker at this size. The scan is a plain loop over every record, so its work is O(n) in the number of records for every query (see docs/adr/0006-static-demo-and-benchmark.md). Only the 100,000 record size was measured. 20 of 20 queries have the same hit count in both, and the 9 queries without text also have the same first page ids. For the 11 queries with text only the hit count is compared, so this does not show that the order of results matches. Reproduce with these steps:
+In this run the p50 of the scan (18.8 ms, one query at a time) is higher than the p50 of route, no cache, one at a time (3.4 ms), so the scan is not quicker at this size. The two rows at concurrency 8 depend on machine load, so they are not compared with the scan. The scan is a plain loop over every record, so its work is O(n) in the number of records for every query (see docs/adr/0006-static-demo-and-benchmark.md). Only the 100,000 record size was measured. 20 of 20 queries have the same hit count in both, and the 9 queries without text also have the same first page ids. For the 11 queries with text only the hit count is compared, so this does not show that the order of results matches. Reproduce with these steps:
 
 1. Run `npm run services:up`.
 2. Run `BENCH_DIR=<a folder outside the repository, with about 100 MB free> npm run bench`. The script writes the 100,000 generated records there. It uses Redis database 3 (`REDIS_URL` changes it) and deletes only the keys that start with `search:v1:postings-bench:`.
@@ -99,7 +108,7 @@ In this run the p50 of the scan (18.8 ms, one query at a time) is higher than th
 
 ## Accounts on the emulators
 
-Accounts use only the Firebase Emulator Suite with the project id `demo-postings-search`. Firebase runs only in the local emulator. No real Firebase project is used, and no sign-up or Google login is needed. The emulators need a JDK. The CI workflow installs JDK 21 (.github/workflows/ci.yml). The first start downloads the Firestore emulator file once to the Firebase cache folder. The emulator scripts pass `--non-interactive`.
+Accounts use only the Firebase Emulator Suite with the project id `demo-postings-search`. Firebase runs only in the local emulator. No real Firebase project is used, and no sign-up or Google login is needed. The emulators need JDK 21. While the repository is private, the CI runner provides JDK 21 and the workflow prints `java -version` before the emulators start. The first start downloads the Firestore emulator file once to the Firebase cache folder. The emulator scripts pass `--non-interactive`.
 
 1. Start the services and load the index as in the quickstart.
 2. In a second terminal run `npm run emulators`. It starts Auth on port 9099 and Firestore on port 8080, with the emulator UI off.
@@ -113,13 +122,7 @@ If the index does not exist the API answers 500 `internal`. Run `npm run load-in
 
 ## Checks
 
-`npm run check` runs lint, type check, unit tests with coverage (including the resume matching tests), integration tests (Elasticsearch, Redis and stripe-mock), the Firestore rules tests and the webhook tests, a build with browser tests, a static build with its own browser tests (`npm run e2e:static`), and the dash check. These checks run locally before every push. `npm run bench` is not part of the check. `npm run check` needs a JDK for the emulators. The CI workflow installs JDK 21 (.github/workflows/ci.yml). Run `npm run services:up` and `npm run load-index` first: the integration tests need the services and Docker. The check script sets `ES_URL` and `REDIS_URL` for the integration tests. The check script also sets `STRIPE_MOCK_PORT` (12111 unless it is already set) for the checkout tests. Without `ES_URL` or `STRIPE_MOCK_PORT` the matching integration tests skip with a message, so `npm run test:integration` alone reports them as skipped. The rules tests in `tests/rules` run through `npm run test:rules`, which starts the Auth and Firestore emulators with `firebase emulators:exec` and sets `FIRESTORE_EMULATOR_HOST`. The webhook tests in `tests/rules/webhook.test.ts` run in the same command, because they need the Auth and Firestore emulators too. Run on their own without that variable, they skip with a message. They write to the emulator only and use the project id `demo-postings-search`.
-
-The integration tests (`tests/integration`) create their own indexes (`postings-test`, `postings-test-mixed`, `postings-test-server`, `postings-test-filter`), delete them at the end and use Redis database 1, which they empty. They refuse to run unless `REDIS_URL` ends in `/1`. They do not touch the `postings` index. Coverage thresholds (90 percent) apply to `src/lib` and `src/components`, except the two files that talk to Elasticsearch and Redis (`services.ts` and `load.ts`), which only the integration tests run.
-
-The CI workflow in `.github/workflows/ci.yml` runs the same commands on every pull request, with its own ports set through the variables above.
-
-The browser tests need Chromium from `npx playwright install`. The `e2e` script builds the app first. Before the tests, `e2e/global-setup.ts` runs the load script against `ES_URL` (default `http://127.0.0.1:9200`) into the index `postings-e2e`, so the index holds the 24 fixture postings and the `postings` index is left alone. `npm run e2e` runs inside `firebase emulators:exec` on the `E2E_` ports and builds the app with `NEXT_PUBLIC_USE_EMULATORS` set, so the account tests in `e2e/accounts.spec.ts` have a real Auth and Firestore. The browser tests start their own server on port 3100 (`E2E_PORT` changes it) and use Redis database 2 (the `REDIS_URL` address with the database number set to 2, also when it has none), where they delete only the keys that start with `rate:` and `search:`. The tests run at 1280 and 390 pixels wide, with axe checks on the search page, the empty state, the error state, a posting page, the 404 page, the sign-in page and the Saved page. The dash check (`scripts/check-dashes.mjs`) reads every tracked file and every new file that git does not ignore. It fails on figure dash, en dash, em dash, horizontal bar, two-em and three-em dash, minus sign, zero-width characters (U+200B to U+200D, U+2060, U+FEFF), direction marks and controls (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), and any character that becomes one of these after NFKC normalization. It checks file names as well as file contents, and a file that is not valid UTF-8 fails. It does not read package-lock.json, files ending in .png, .ico, .woff, .woff2, .pdf or .svgz, or directories and links to directories, but it still checks their names.
+`npm run check` runs lint, typecheck, unit, integration, rules, e2e, e2e:static and dashes. It is run locally before every push. The CI workflow runs the same steps on every pull request. While the repository is private, it runs on a self-hosted runner. Its GitHub-hosted path (ubuntu-latest, Node 24) has not run yet; it starts when the repository is public. `npm run bench` is not part of it. The emulators need JDK 21. While the repository is private, the CI runner provides JDK 21 and the workflow prints `java -version` before the emulators start. The integration tests need the services from `npm run services:up` and Docker. Ports, environment variables, the test databases, coverage thresholds, the browser tests and the dash check are described in [docs/checks.md](docs/checks.md).
 
 ## Alerts plan with stripe-mock
 
@@ -137,6 +140,17 @@ curl -s -H 'authorization: Bearer owner' http://127.0.0.1:9099/identitytoolkit.g
 5. In a second terminal run `npm run send-event -- checkout.session.completed <your user id>`. The page changes to `Alerts plan` and `Alerts are active`. Run `npm run send-event -- customer.subscription.deleted <your user id>` to switch them off, and the first command again to switch them on. Each run stamps the event with the current time. Sending the same event id again prints `duplicate`.
 
 `npm run send-event` posts to `http://127.0.0.1:3000` unless `APP_URL` is set, and refuses any address that is not 127.0.0.1 or localhost (exit code 2). It prints one plain line and exits 1 when `APP_URL` is not an address, when the connection is refused or when there is no answer in 15 seconds. It also exits 1 for an error status and when the app answers `ignored`, which is what `invoice.paid` gets because that event type changes nothing. The line `Ignored: this event type does not change anything` is printed. It exits 0 for `applied`, `duplicate` and `stale`. The answer text is checked in `src/lib/billing/sendcli.test.ts`. Checkout builds its return addresses from `APP_ORIGIN` (default `http://127.0.0.1:3000`, so set it when the app runs on another port) and applies the same rule. The steps that sign in, upgrade, send a signed event and see alerts turn on and off are covered by `e2e/billing.spec.ts`. No test runs the `npm run send-event` script or the `curl` command that looks up the user id. Run them by hand against the emulators with the steps above. The webhook checks (bad signature, old or future signature, big body, replay, out of order events, wrong method) are in `tests/rules/webhook.test.ts`.
+
+## Limits
+
+- Synthetic data only: ranking quality on real postings is not measured.
+- Accounts exist only on the local emulators. Passwords and saved items are lost when the emulators stop.
+- Alerts cover checkout and the entitlement flag only. No alert is sent. stripe-mock returns fixed canned objects, and the billing code has never run against a real Stripe account.
+- Resume matching is keyword matching on 33 skill words. Its hit rate is measured on synthetic resumes built from the postings, so it says nothing about real resumes. It is not a hiring decision tool.
+- Latency numbers describe one run on one Mac with one index size.
+- The static mode ranks with a weighted word count, so the order of text results can differ from the server.
+
+The full list is in docs/spec.md.
 
 ## Data
 

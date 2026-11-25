@@ -96,6 +96,7 @@ test("never sends the resume text anywhere and does not keep it, through the who
   await matchButton(page).click();
   await page.goBack();
   await page.goForward();
+  await expect(box(page)).toBeVisible();
   expect(seen.length).toBeGreaterThan(4);
   for (const item of seen) {
     expect(item.method).toBe("GET");

@@ -103,6 +103,7 @@ describe("findYears", () => {
     ["1 year", 1],
     ["0 years", 0],
     ["2.5 years", 2],
+    ["25 years old", 25],
     ["2 years at one firm and 6 years at another", 6],
     ["Years of experience: 4", null],
     ["no numbers here", null],
