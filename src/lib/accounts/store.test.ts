@@ -33,7 +33,7 @@ vi.mock("firebase/firestore", () => ({
   runTransaction: async (_db: unknown, job: (tx: unknown) => Promise<unknown>) => job(fs.tx),
 }));
 
-import { putPosting, putSearch, removePosting, removeSearch, watchPostings, watchSearches } from "./store";
+import { putPosting, putSearch, removePosting, removeSearch, watchEntitlement, watchPostings, watchSearches } from "./store";
 
 const db = {} as never;
 
@@ -67,6 +67,24 @@ describe("saved postings", () => {
   it("passes on a listener error", () => {
     const failed = vi.fn();
     watchPostings(db, "u1", vi.fn(), failed);
+    fs.snapshots[0]?.error();
+    expect(failed).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("entitlement", () => {
+  it("passes on true only when the document says active true", () => {
+    const seen = vi.fn();
+    watchEntitlement(db, "u1", seen, vi.fn());
+    for (const data of [{ active: true }, { active: false }, { active: "true" }, undefined, null, 5]) {
+      fs.snapshots[0]?.next({ data: () => data });
+    }
+    expect(seen.mock.calls.map((call) => call[0])).toEqual([true, false, false, false, false, false]);
+  });
+
+  it("passes on a listener error", () => {
+    const failed = vi.fn();
+    watchEntitlement(db, "u1", vi.fn(), failed);
     fs.snapshots[0]?.error();
     expect(failed).toHaveBeenCalledTimes(1);
   });

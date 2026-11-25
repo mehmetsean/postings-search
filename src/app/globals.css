@@ -383,3 +383,14 @@ footer {
   border-radius: var(--radius);
   padding: var(--space-2) var(--space-3);
 }
+
+.plan {
+  font-size: var(--text-lg);
+  font-weight: 600;
+  margin: 0 0 var(--space-2);
+}
+
+.note {
+  color: var(--color-muted);
+  margin: var(--space-3) 0 0;
+}

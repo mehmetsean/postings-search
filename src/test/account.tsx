@@ -11,6 +11,8 @@ export function fakeAccount(patch: Partial<Account> = {}): Account {
     guest: vi.fn(async () => null),
     signOut: vi.fn(async () => null),
     loaded: true,
+    alerts: false,
+    getToken: vi.fn(async () => "token-1"),
     savePosting: vi.fn(async () => null),
     removePosting: vi.fn(async () => null),
     saveSearch: vi.fn(async () => null),

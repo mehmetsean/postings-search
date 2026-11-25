@@ -22,6 +22,7 @@ describe("AccountBar", () => {
     render(withAccount(fakeAccount({ status: "out", email: null }), <AccountBar />));
     expect(screen.getByRole("link", { name: "Sign in" }).getAttribute("href")).toBe("/signin");
     expect(screen.queryByRole("link", { name: "Saved" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Alerts" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Sign out" })).toBeNull();
   });
 
@@ -30,6 +31,7 @@ describe("AccountBar", () => {
     render(withAccount(account, <AccountBar />));
     expect(screen.getByText("Signed in as ana@example.test")).toBeTruthy();
     expect(screen.getByRole("link", { name: "Saved" }).getAttribute("href")).toBe("/saved");
+    expect(screen.getByRole("link", { name: "Alerts" }).getAttribute("href")).toBe("/alerts");
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     expect(account.signOut).toHaveBeenCalledTimes(1);
   });

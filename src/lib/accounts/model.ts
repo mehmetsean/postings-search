@@ -55,6 +55,10 @@ export function toSavedSearch(name: string, search: string, usedSlots: string[])
   return { ok: true, value: { id, name: clean, query: canonicalQuery(search) } };
 }
 
+export function readEntitlement(data: unknown): boolean {
+  return typeof data === "object" && data !== null && "active" in data && data.active === true;
+}
+
 const postingDoc = z.object({ postingId: z.string(), title: z.string(), company: z.string() });
 const searchDoc = z.object({ name: z.string(), query: z.string() });
 

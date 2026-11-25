@@ -34,3 +34,11 @@ JSON Schema of one posting record. A test compares its keys, enums, nullable fie
 ## Test users
 
 The browser tests create test users on the Firebase Auth emulator. Every email address is made up and ends in `example.test`, the password is a fixed test string in `e2e/helpers.ts`, and the names of saved searches are made up. The emulator keeps no data after it stops, and no user data is stored in this repository. Saved postings keep only the posting id, title and company from the synthetic fixture. License: all rights reserved, same as the rest of the repository.
+
+## data/stripe-events/*.json
+
+- Three events written by hand in the shape of Stripe events: `checkout.session.completed`, `customer.subscription.deleted` and `invoice.paid`. All ids, customers and subscriptions are made up, `livemode` is false, and no real payment or account is behind them.
+- The user id inside is a made-up value. `buildEvent` in src/lib/billing/samples.ts replaces it and the event id before an event is sent, and `signBody` signs the text with the local test secret `whsec_local`.
+- License: all rights reserved, same as the rest of the repository.
+
+Check: `npm test` reads each file in src/lib/billing/samples.test.ts and checks the type, the `livemode` flag and the id prefix. `npm run test:rules` sends signed events to the webhook route on the emulators.

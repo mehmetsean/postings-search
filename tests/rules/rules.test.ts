@@ -365,6 +365,39 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
     });
   });
 
+  describe("billing events", () => {
+    const path = "billingEvents/evt_1";
+    const event = { uid: "alice", type: "checkout.session.completed", created: 1, processedAt: new Date() };
+
+    it("denies every client read and write, also for the user named in the event", async () => {
+      await seed(path, event);
+      for (const db of [alice(), bob(), anon()]) {
+        await assertFails(db.doc(path).get());
+        await assertFails(db.doc(path).set(event));
+        await assertFails(db.doc(path).update({ type: "x" }));
+        await assertFails(db.doc(path).delete());
+        await assertFails(db.collection("billingEvents").get());
+      }
+    });
+
+    it("denies every client read and write of the per-user state document", async () => {
+      const state = "billingState/alice";
+      await seed(state, { lastCreated: 1 });
+      for (const db of [alice(), bob(), anon()]) {
+        await assertFails(db.doc(state).get());
+        await assertFails(db.doc(state).set({ lastCreated: 2 }));
+        await assertFails(db.doc(state).delete());
+        await assertFails(db.collection("billingState").get());
+      }
+    });
+
+    it("lets the Admin SDK write an event document", async () => {
+      const admin = getApps()[0] ?? initializeApp({ projectId: project });
+      await getFirestore(admin).doc("billingEvents/evt_2").set(event);
+      expect((await getFirestore(admin).doc("billingEvents/evt_2").get()).exists).toBe(true);
+    });
+  });
+
   describe("everything else", () => {
     it("denies other paths for the owner", async () => {
       await assertFails(alice().doc("users/alice").set({ name: "a" }));

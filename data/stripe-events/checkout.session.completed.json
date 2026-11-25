@@ -1,0 +1,24 @@
+{
+  "id": "evt_local_completed_1",
+  "object": "event",
+  "api_version": "2026-11-18.endive",
+  "created": 1790000000,
+  "livemode": false,
+  "pending_webhooks": 1,
+  "request": { "id": null, "idempotency_key": null },
+  "type": "checkout.session.completed",
+  "data": {
+    "object": {
+      "id": "cs_test_local_1",
+      "object": "checkout.session",
+      "client_reference_id": "demouser0000000000000000001",
+      "customer": "cus_local_1",
+      "livemode": false,
+      "metadata": {},
+      "mode": "subscription",
+      "payment_status": "paid",
+      "status": "complete",
+      "subscription": "sub_local_1"
+    }
+  }
+}

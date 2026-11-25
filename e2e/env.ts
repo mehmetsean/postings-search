@@ -9,3 +9,4 @@ export function e2eRedisUrl(base: string): string {
 }
 
 export const redisUrl = e2eRedisUrl(process.env.REDIS_URL ?? "redis://127.0.0.1:6379");
+export const authPort = Number(process.env.E2E_AUTH_PORT ?? 9299);

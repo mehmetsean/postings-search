@@ -24,6 +24,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   const [authLate, setAuthLate] = useState(false);
   const [postings, setPostings] = useState<SavedPosting[]>([]);
   const [searches, setSearches] = useState<SavedSearch[]>([]);
+  const [alerts, setAlerts] = useState<boolean | null>(null);
   const [loaded, setLoaded] = useState({ postings: false, searches: false });
   const [problem, setProblem] = useState("");
   const uid = user?.uid ?? null;
@@ -41,10 +42,10 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (config === null || uid === null) return;
     const { db } = getServices();
-    const seen = { postings: false, searches: false };
-    const got = (which: "postings" | "searches") => {
+    const seen = { postings: false, searches: false, alerts: false };
+    const got = (which: "postings" | "searches" | "alerts") => {
       seen[which] = true;
-      setLoaded({ ...seen });
+      setLoaded({ postings: seen.postings, searches: seen.searches });
       setProblem("");
     };
     const fail = () => setProblem(loadFailed);
@@ -66,15 +67,26 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       },
       fail,
     );
+    const stopAlerts = store.watchEntitlement(
+      db,
+      uid,
+      (active) => {
+        setAlerts(active);
+        got("alerts");
+      },
+      fail,
+    );
     const timer = setTimeout(() => {
-      if (!seen.postings || !seen.searches) fail();
+      if (!seen.postings || !seen.searches || !seen.alerts) fail();
     }, waitMs);
     return () => {
       stopPostings();
       stopSearches();
+      stopAlerts();
       clearTimeout(timer);
       setPostings([]);
       setSearches([]);
+      setAlerts(null);
       setLoaded({ postings: false, searches: false });
       setProblem("");
     };
@@ -91,6 +103,14 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       searches,
       problem: failed ? noAuthAnswer : problem,
       loaded: loaded.postings && loaded.searches,
+      alerts,
+      getToken: async () => {
+        try {
+          return (await withTimeout(getServices().auth.currentUser?.getIdToken() ?? Promise.resolve(null))) ?? null;
+        } catch {
+          return null;
+        }
+      },
       signIn: (email, password) => attempt(() => signInWithEmailAndPassword(getServices().auth, email, password), authMessage),
       signUp: (email, password) => attempt(() => createUserWithEmailAndPassword(getServices().auth, email, password), authMessage),
       guest: () => attempt(() => signInAnonymously(getServices().auth), authMessage),
@@ -115,7 +135,7 @@ export function AccountProvider({ children }: { children: React.ReactNode }) {
       },
       removeSearch: async (id) => (uid === null ? saveFailed : save(() => store.removeSearch(getServices().db, uid, id))),
     };
-  }, [user, uid, authLate, postings, searches, loaded, problem]);
+  }, [user, uid, authLate, postings, searches, alerts, loaded, problem]);
 
   return <AccountContext.Provider value={value}>{children}</AccountContext.Provider>;
 }

@@ -12,7 +12,9 @@ const m = vi.hoisted(() => ({
   signUp: vi.fn(),
   guest: vi.fn(),
   signOut: vi.fn(),
-  watchers: [] as { kind: string; uid: string; next: (list: unknown[]) => void; error: () => void; stop: ReturnType<typeof vi.fn> }[],
+  token: vi.fn(),
+  signedIn: true,
+  watchers: [] as { kind: string; uid: string; next: (list: unknown) => void; error: () => void; stop: ReturnType<typeof vi.fn> }[],
   putPosting: vi.fn(),
   removePosting: vi.fn(),
   putSearch: vi.fn(),
@@ -24,7 +26,7 @@ vi.mock("@/lib/accounts/config", () => ({
     return m.config;
   },
 }));
-vi.mock("@/lib/accounts/firebase", () => ({ getServices: () => ({ auth: { name: "auth" }, db: { name: "db" } }) }));
+vi.mock("@/lib/accounts/firebase", () => ({ getServices: () => ({ auth: { name: "auth", currentUser: m.signedIn ? { getIdToken: () => m.token() } : null }, db: { name: "db" } }) }));
 vi.mock("firebase/auth", () => ({
   onAuthStateChanged: (_auth: unknown, cb: (user: unknown) => void) => {
     m.authCb = cb;
@@ -36,14 +38,15 @@ vi.mock("firebase/auth", () => ({
   signOut: (...args: unknown[]) => m.signOut(...args),
 }));
 vi.mock("@/lib/accounts/store", () => {
-  const watch = (kind: string) => (_db: unknown, uid: string, next: (list: unknown[]) => void, error: () => void) => {
+  const watch = (kind: string) => (_db: unknown, uid: string, next: (list: never) => void, error: () => void) => {
     const stop = vi.fn();
-    m.watchers.push({ kind, uid, next, error, stop });
+    m.watchers.push({ kind, uid, next: next as (list: unknown) => void, error, stop });
     return stop;
   };
   return {
     watchPostings: watch("postings"),
     watchSearches: watch("searches"),
+    watchEntitlement: watch("alerts"),
     putPosting: (...args: unknown[]) => m.putPosting(...args),
     removePosting: (...args: unknown[]) => m.removePosting(...args),
     putSearch: (...args: unknown[]) => m.putSearch(...args),
@@ -78,10 +81,11 @@ async function signedIn() {
   await act(async () => m.authCb?.(ana));
 }
 
-async function snapshots(postings: unknown[] = [], searches: unknown[] = []) {
+async function snapshots(postings: unknown[] = [], searches: unknown[] = [], alerts = false) {
   await act(async () => {
     m.watchers.find((w) => w.kind === "postings")?.next(postings);
     m.watchers.find((w) => w.kind === "searches")?.next(searches);
+    m.watchers.find((w) => w.kind === "alerts")?.next(alerts);
   });
 }
 
@@ -90,7 +94,8 @@ beforeEach(() => {
   m.config = { host: "127.0.0.1", authPort: 1, firestorePort: 2 };
   m.authCb = null;
   m.watchers.length = 0;
-  for (const fn of [m.signIn, m.signUp, m.guest, m.signOut, m.putPosting, m.removePosting, m.putSearch, m.removeSearch, m.authStop]) {
+  m.signedIn = true;
+  for (const fn of [m.signIn, m.signUp, m.guest, m.signOut, m.putPosting, m.removePosting, m.putSearch, m.removeSearch, m.authStop, m.token]) {
     fn.mockReset();
     fn.mockResolvedValue(null);
   }
@@ -196,6 +201,7 @@ describe("AccountProvider snapshots", () => {
     await act(async () => m.authCb?.(null));
     expect(m.watchers[0]?.stop).toHaveBeenCalledTimes(1);
     expect(m.watchers[1]?.stop).toHaveBeenCalledTimes(1);
+    expect(m.watchers[2]?.stop).toHaveBeenCalledTimes(1);
     expect(account.postings).toEqual([]);
     expect(account.loaded).toBe(false);
   });
@@ -205,7 +211,7 @@ describe("AccountProvider snapshots", () => {
     await act(async () => m.authCb?.(null));
     expect(m.watchers).toHaveLength(0);
     await act(async () => m.authCb?.(ana));
-    expect(m.watchers.map((w) => w.uid)).toEqual(["u1", "u1"]);
+    expect(m.watchers.map((w) => w.uid)).toEqual(["u1", "u1", "u1"]);
   });
 });
 
@@ -213,11 +219,11 @@ describe("AccountProvider sign in", () => {
   it("passes the values to Firebase and returns null", async () => {
     mount();
     expect(await account.signIn("a@example.test", "pw1234")).toBeNull();
-    expect(m.signIn).toHaveBeenCalledWith({ name: "auth" }, "a@example.test", "pw1234");
+    expect(m.signIn).toHaveBeenCalledWith(expect.objectContaining({ name: "auth" }), "a@example.test", "pw1234");
     expect(await account.signUp("b@example.test", "pw5678")).toBeNull();
-    expect(m.signUp).toHaveBeenCalledWith({ name: "auth" }, "b@example.test", "pw5678");
+    expect(m.signUp).toHaveBeenCalledWith(expect.objectContaining({ name: "auth" }), "b@example.test", "pw5678");
     expect(await account.guest()).toBeNull();
-    expect(m.guest).toHaveBeenCalledWith({ name: "auth" });
+    expect(m.guest).toHaveBeenCalledWith(expect.objectContaining({ name: "auth" }));
   });
 
   it("turns a Firebase error code into a message", async () => {
@@ -342,5 +348,50 @@ describe("AccountProvider saved searches", () => {
     const hung = account.saveSearch("n", "q=b");
     await act(async () => vi.advanceTimersByTimeAsync(10000));
     expect(await hung).toContain("may still have been made");
+  });
+});
+
+describe("AccountProvider alerts", () => {
+  it("is null until the entitlement snapshot arrives, then follows it, then resets on sign out", async () => {
+    await signedIn();
+    expect(account.alerts).toBeNull();
+    await snapshots([], [], true);
+    expect(account.alerts).toBe(true);
+    await act(async () => m.watchers.find((w) => w.kind === "alerts")?.next(false));
+    expect(account.alerts).toBe(false);
+    await act(async () => m.authCb?.(null));
+    expect(account.alerts).toBeNull();
+  });
+
+  it("sets a problem when only the entitlement snapshot is missing after 10 seconds", async () => {
+    await signedIn();
+    await act(async () => {
+      m.watchers.find((w) => w.kind === "postings")?.next([]);
+      m.watchers.find((w) => w.kind === "searches")?.next([]);
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(10000));
+    expect(account.problem).toBe("Could not load your saved items");
+    expect(account.alerts).toBeNull();
+  });
+});
+
+describe("AccountProvider getToken", () => {
+  it("returns the ID token of the signed-in user", async () => {
+    await signedIn();
+    m.token.mockResolvedValue("tok-1");
+    expect(await account.getToken()).toBe("tok-1");
+  });
+
+  it("returns null when nobody is signed in, when it fails and when it does not answer", async () => {
+    mount();
+    m.signedIn = false;
+    expect(await account.getToken()).toBeNull();
+    m.signedIn = true;
+    m.token.mockRejectedValueOnce(new Error("network"));
+    expect(await account.getToken()).toBeNull();
+    m.token.mockReturnValueOnce(new Promise(() => {}));
+    const late = account.getToken();
+    await act(async () => vi.advanceTimersByTimeAsync(10000));
+    expect(await late).toBeNull();
   });
 });
