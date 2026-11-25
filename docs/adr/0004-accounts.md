@@ -9,6 +9,7 @@ A signed-in user needs to keep saved postings and saved searches between visits.
 - Only the Firebase Emulator Suite runs, with the demo project id `demo-postings-search`. A project id that starts with `demo-` is made for emulators and is not tied to a real project. No real project, no sign-up, no login.
 - The search keeps working when accounts are not set up: with `NEXT_PUBLIC_USE_EMULATORS` unset the account bar, Save buttons and the Saved page are hidden (`src/components/AccountBar.test.tsx`, `src/components/SaveButton.test.tsx`, `src/components/SearchApp.test.tsx`), and `/signin` and `/saved` give the 404 page.
 - Every write shape is checked in the security rules, not only in the browser code (`tests/rules/rules.test.ts`).
+- Every wait on the emulators ends: an account call with no answer after 10 seconds shows a message (`src/lib/accounts/timeout.test.ts`).
 - Emulator ports come from environment variables, so the local check and CI can run side by side (`scripts/emulator-config.test.mjs`).
 - Only test users made up for the tests: email addresses end in `example.test` (see DATA.md).
 
