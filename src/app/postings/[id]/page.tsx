@@ -28,10 +28,10 @@ export default async function PostingPage({ params, searchParams }: Props) {
   const back = query === "" ? "/" : `/?${query}`;
   return (
     <div className="page">
-      <Link href={back} className="back">
-        Back to search results
-      </Link>
       <main id="main" tabIndex={-1}>
+        <Link href={back} className="back">
+          Back to search results
+        </Link>
         <h1>{posting.title}</h1>
         <p className="lead">
           {posting.company}, {posting.location}

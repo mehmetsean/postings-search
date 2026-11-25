@@ -1,10 +1,11 @@
 import { defineConfig } from "@playwright/test";
-
-const port = 3100;
+import { esUrl, port, redisUrl } from "./e2e/env";
 
 export default defineConfig({
   testDir: "e2e",
   reporter: "list",
+  workers: 1,
+  globalSetup: "./e2e/global-setup.ts",
   use: { baseURL: `http://127.0.0.1:${port}` },
   projects: [
     { name: "desktop", use: { viewport: { width: 1280, height: 800 } } },
@@ -12,7 +13,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "node server.mjs",
-    env: { NODE_ENV: "production", HOST: "127.0.0.1", PORT: String(port) },
+    env: { NODE_ENV: "production", HOST: "127.0.0.1", PORT: String(port), ES_URL: esUrl, REDIS_URL: redisUrl },
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
     timeout: 60000,
