@@ -65,6 +65,6 @@ Posting page:
 
 - The remote and seniority facets are counted without their own filter, so a user can switch to another value. The skills facet keeps every filter, because chosen skills narrow the result further. The query side is described in the spec.
 - The back button skips the words typed before an Enter or a chip click. Tests in `e2e/search.spec.ts` check back after a chip click.
-- Paging beyond the last page shows the empty state, because the API returns no hits there.
+- Paging beyond the last page shows "Page N is past the last page" and a link to page 1, because the API returns no hits there.
 - Component tests mock `next/navigation`, so the Playwright tests are the check that the real router and the URL agree.
 - The skip link and the focus ring use the design tokens, and `e2e/keyboard.spec.ts` checks the ring width.
