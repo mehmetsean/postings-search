@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { authMessage } from "./messages";
+import { authMessage, noAnswer, saveFailed, saveMessage } from "./messages";
 
 describe("authMessage", () => {
   it("names the common sign-in errors", () => {
@@ -15,5 +15,17 @@ describe("authMessage", () => {
     for (const error of [{ code: "auth/other" }, new Error("x"), "text", null, undefined, 5, { code: 7 }]) {
       expect(authMessage(error)).toBe("Something went wrong, try again");
     }
+  });
+});
+
+describe("timeout and save messages", () => {
+  it("says there was no answer after a timeout", () => {
+    expect(authMessage(new Error("timeout"))).toBe(noAnswer);
+    expect(saveMessage(new Error("timeout"))).toBe(noAnswer);
+  });
+
+  it("says the save failed for any other error", () => {
+    expect(saveMessage(new Error("permission-denied"))).toBe(saveFailed);
+    expect(saveMessage("x")).toBe(saveFailed);
   });
 });

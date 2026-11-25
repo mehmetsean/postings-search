@@ -10,6 +10,7 @@ export type Account = {
   email: string | null;
   postings: SavedPosting[];
   searches: SavedSearch[];
+  problem: string;
   signIn: (email: string, password: string) => Reply;
   signUp: (email: string, password: string) => Reply;
   guest: () => Reply;
@@ -27,6 +28,7 @@ export const offAccount: Account = {
   email: null,
   postings: [],
   searches: [],
+  problem: "",
   signIn: nothing,
   signUp: nothing,
   guest: nothing,

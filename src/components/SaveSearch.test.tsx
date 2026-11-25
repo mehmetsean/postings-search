@@ -40,6 +40,15 @@ describe("SaveSearch", () => {
     expect(screen.queryByRole("status")).toBeNull();
   });
 
+  it("clears the old message when the name changes", async () => {
+    render(withAccount(fakeAccount(), <SaveSearch search="" />));
+    name("a");
+    fireEvent.click(screen.getByRole("button", { name: "Save this search" }));
+    await screen.findByRole("status");
+    name("b");
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
   it("limits the name box to 60 characters", () => {
     render(withAccount(fakeAccount(), <SaveSearch search="" />));
     expect(screen.getByLabelText("Name for this search").getAttribute("maxlength")).toBe("60");

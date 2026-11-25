@@ -22,7 +22,10 @@ export function SaveSearch({ search }: { search: string }) {
     <form className="save-search" onSubmit={(event) => void submit(event)}>
       <label>
         Name for this search
-        <input name="searchName" maxLength={60} autoComplete="off" value={name} onChange={(event) => setName(event.target.value)} />
+        <input name="searchName" maxLength={60} autoComplete="off" value={name} onChange={(event) => {
+            setName(event.target.value);
+            setMessage("");
+          }} />
       </label>
       <button type="submit">Save this search</button>
       {message === "" ? null : (

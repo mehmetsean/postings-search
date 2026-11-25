@@ -16,6 +16,12 @@ describe("toSavedPosting", () => {
     }
   });
 
+  it("rejects text that looks empty or has control characters", () => {
+    expect(toSavedPosting({ ...good, title: "\u200B" }).ok).toBe(false);
+    expect(toSavedPosting({ ...good, company: "a\u0000b" }).ok).toBe(false);
+    expect(toSavedPosting({ ...good, title: "a\tb" }).ok).toBe(false);
+  });
+
   it("rejects empty and oversize text", () => {
     expect(toSavedPosting({ ...good, title: "  " }).ok).toBe(false);
     expect(toSavedPosting({ ...good, company: "" }).ok).toBe(false);
@@ -93,6 +99,13 @@ describe("toSavedSearch", () => {
     expect(toSavedSearch("   ", "q=a", [])).toEqual({ ok: false, message: "Give the search a name" });
     expect(toSavedSearch("x".repeat(limits.name + 1), "q=a", [])).toEqual({ ok: false, message: "The name can have at most 60 characters" });
     expect(toSavedSearch("x".repeat(limits.name), "q=a", []).ok).toBe(true);
+  });
+
+  it("rejects a name that looks empty or has control characters", () => {
+    for (const bad of ["\u200B\u200D", "a\u0000b", "a\nb", "\u202E"]) {
+      expect(toSavedSearch(bad, "q=a", [])).toEqual({ ok: false, message: "Give the search a name" });
+    }
+    expect(toSavedSearch("caf\u00e9 \u{1F600}", "q=a", []).ok).toBe(true);
   });
 
   it("rejects a 21st search", () => {

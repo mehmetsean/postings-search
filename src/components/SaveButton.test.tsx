@@ -34,6 +34,19 @@ describe("SaveButton", () => {
     expect(account.savePosting).not.toHaveBeenCalled();
   });
 
+  it("is disabled while the save is waiting for an answer", async () => {
+    let finish: (value: null) => void = () => {};
+    const savePosting = vi.fn(() => new Promise<null>((resolve) => (finish = resolve)));
+    render(withAccount(fakeAccount({ savePosting }), <SaveButton {...props} />));
+    const button = screen.getByRole("button", { name: "Save BI Developer" }) as HTMLButtonElement;
+    fireEvent.click(button);
+    await waitFor(() => expect(button.disabled).toBe(true));
+    fireEvent.click(button);
+    expect(savePosting).toHaveBeenCalledTimes(1);
+    finish(null);
+    await waitFor(() => expect(button.disabled).toBe(false));
+  });
+
   it("treats a different saved posting as not saved", () => {
     render(withAccount(fakeAccount({ postings: [{ postingId: "fx-0001-other-job", title: "t", company: "c" }] }), <SaveButton {...props} />));
     expect(screen.getByRole("button", { name: "Save BI Developer" })).toBeTruthy();

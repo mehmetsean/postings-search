@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { idPattern } from "../posting";
+import { idPattern, isBlank } from "../posting";
 import { readState, stateToQuery } from "../ui/state";
 
 export const projectId = "demo-postings-search";
@@ -26,17 +26,23 @@ export function canonicalQuery(search: string): string {
   return stateToQuery({ ...readState(search), page: 1 });
 }
 
+const control = /\p{Cc}/u;
+
+function goodText(value: string, max: number): boolean {
+  return !isBlank(value) && value.length <= max && !control.test(value);
+}
+
 export function toSavedPosting(input: { id: string; title: string; company: string }): Result<SavedPosting> {
   const title = input.title.trim();
   const company = input.company.trim();
-  const ok = idPattern.test(input.id) && title.length >= 1 && title.length <= limits.title && company.length >= 1 && company.length <= limits.company;
+  const ok = idPattern.test(input.id) && goodText(title, limits.title) && goodText(company, limits.company);
   if (!ok) return { ok: false, message: "This posting cannot be saved" };
   return { ok: true, value: { postingId: input.id, title, company } };
 }
 
 export function toSavedSearch(name: string, search: string, usedSlots: string[]): Result<SavedSearch> {
   const clean = name.trim();
-  if (clean === "") return { ok: false, message: "Give the search a name" };
+  if (isBlank(clean) || control.test(clean)) return { ok: false, message: "Give the search a name" };
   if (clean.length > limits.name) return { ok: false, message: `The name can have at most ${limits.name} characters` };
   const id = freeSlot(usedSlots);
   if (id === null) return { ok: false, message: `You can save ${limits.searches} searches. Remove one first.` };

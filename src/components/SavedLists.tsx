@@ -22,9 +22,9 @@ export function SavedLists() {
 
   return (
     <>
-      {message === "" ? null : (
+      {message === "" && account.problem === "" ? null : (
         <p role="alert" className="field-error">
-          {message}
+          {message === "" ? account.problem : message}
         </p>
       )}
       <h2>Saved postings</h2>

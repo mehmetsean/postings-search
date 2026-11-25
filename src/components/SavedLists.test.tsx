@@ -57,6 +57,17 @@ describe("SavedLists", () => {
     await waitFor(() => expect(account.removeSearch).toHaveBeenCalledWith("s1"));
   });
 
+  it("shows a problem with loading and keeps the items it has", () => {
+    render(withAccount(fakeAccount({ postings, problem: "Could not load your saved items" }), <SavedLists />));
+    expect(screen.getByRole("alert").textContent).toBe("Could not load your saved items");
+    expect(screen.getByRole("link", { name: "BI Developer" })).toBeTruthy();
+  });
+
+  it("shows no alert when there is no problem", () => {
+    render(withAccount(fakeAccount({ postings }), <SavedLists />));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
   it("shows a failed removal", async () => {
     const removePosting = vi.fn(async () => "Could not save, try again");
     render(withAccount(fakeAccount({ postings, removePosting }), <SavedLists />));
