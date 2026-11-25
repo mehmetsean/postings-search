@@ -1,10 +1,10 @@
 # postings-search spec (v0.1)
 
-Status: steps 1 and 2 of 7 are built (scaffold, search API). Everything else below describes planned behavior unless it is written in the present tense.
+Status: steps 1 to 3 of 7 are built (scaffold, search API, search page). Everything else below describes planned behavior unless it is written in the present tense.
 
 ## Problem
 
-postings-search is one small full-stack job posting search app for learning and portfolio use. It indexes synthetic postings in Elasticsearch, answers filtered and ranked queries through one API route and caches results in Redis. A Next.js search interface is planned. Check: `npm run check` runs lint, type check, unit tests with coverage, integration tests against Elasticsearch and Redis, browser tests and a dash check. `scripts/bench.ts` is planned to print the latency numbers quoted in the README.
+postings-search is one small full-stack job posting search app for learning and portfolio use. It indexes synthetic postings in Elasticsearch, answers filtered and ranked queries through one API route and caches results in Redis. A Next.js search page and posting page use that route. Check: `npm run check` runs lint, type check, unit tests with coverage, integration tests against Elasticsearch and Redis, browser tests and a dash check. `scripts/bench.ts` is planned to print the latency numbers quoted in the README.
 
 ## User and reader
 
@@ -44,10 +44,10 @@ postings-search is one small full-stack job posting search app for learning and 
 Data flow:
 
 1. The loader (`npm run load-index`) reads the bulk NDJSON file, validates every document with zod, and indexes it into Elasticsearch.
-2. A client sends `GET /api/search` with query parameters. The browser interface for this is planned.
+2. A client sends `GET /api/search` with query parameters. The search page does this from the browser.
 3. The route counts the request against the rate limit, validates and normalizes the parameters, then builds the Elasticsearch query with one pure function.
 4. The route looks up the normalized key in Redis first, and stores the response for 30 seconds on a miss.
-5. The route returns JSON. The UI is planned to render results, facets and highlights.
+5. The route returns JSON. The search page renders results, facets and highlights.
 
 ```mermaid
 flowchart LR
@@ -65,7 +65,7 @@ flowchart LR
   W --> FA
 ```
 
-Module boundaries: `lib/posting` (type and validator), `lib/bulk` (NDJSON loader), `lib/search/params` (parameters), `lib/search/query` (query builder), `lib/search/mapper` and `lib/search/highlight` (response), `lib/search/cachekey`, `lib/search/ratelimit`, `lib/search/handler` (the route logic, with every service passed in), `lib/search/services` (Elasticsearch and Redis clients) and `app/api/search/route.ts` (a thin wrapper). Planned: `lib/filter` (pure filter logic shared by server and static modes) and `app/(ui)` (pages).
+Module boundaries: `lib/posting` (type and validator), `lib/bulk` (NDJSON loader), `lib/search/params` (parameters), `lib/search/query` (query builder), `lib/search/mapper` and `lib/search/highlight` (response), `lib/search/cachekey`, `lib/search/ratelimit`, `lib/search/handler` (the route logic, with every service passed in), `lib/search/services` (Elasticsearch and Redis clients) and `app/api/search/route.ts` (a thin wrapper). UI: `lib/ui/state` (URL state and salary input), `lib/ui/loader` (request, abort and debounce), `lib/ui/response` (answer shape check and error messages), `lib/ui/format` (display text), `lib/search/byid` (get one posting), `components/` (the search box, filters, results and highlight rendering) and `app/page.tsx` and `app/postings/[id]/page.tsx` (pages). Planned: `lib/filter` (pure filter logic shared by server and static modes).
 
 ## API contract: GET /api/search
 
@@ -130,16 +130,29 @@ Errors are always `{ "error": { "code": "", "message": "", "field": "" } }`:
 - 503 `search_unavailable` when Elasticsearch cannot be reached, or when its answer has `timed_out` true or a failed shard. Such a partial answer is never cached. A Redis failure skips the cache and answers.
 - 500 `internal` for anything else, with no stack trace in the body. A missing index is one case: run `npm run load-index` first.
 
+## Search page
+
+Design choices are in docs/adr/0003-search-ui.md. Each line names the test that checks it.
+
+- The address bar holds the whole search: `q`, `remote`, `seniority`, `skills`, `salaryMin`, `salaryMax`, `postedWithin`, `sort` and `page`, with the same names and rules as the API. Values the API would reject are dropped when the page reads the URL. `src/lib/ui/state.test.ts` has a property test that the API accepts every query the page builds. `e2e/search.spec.ts` checks reload, the back button and an invalid URL.
+- Typing waits 250 ms after the last key, then replaces the URL, which starts one request. Enter searches at once. Escape clears the box and the search. `src/components/SearchApp.test.tsx` checks the timing with a fake clock, and `e2e/keyboard.spec.ts` checks Enter and Escape in a browser.
+- A newer request aborts the older one, and an answer from an older request is dropped even if its fetch ignores the abort. `src/lib/ui/loader.test.ts` and `src/components/SearchApp.test.tsx` check it, and `e2e/search.spec.ts` delays the older answer in a browser.
+- Changing a filter, the sort or the query sets the page back to 1. Chips come from the facet counts of the answer. A filter that is set stays visible with count 0 when the facets no longer list it. The salary range is a small form with two whole numbers in USD.
+- Each result shows title, company, location, remote policy, seniority, salary or "Salary not listed", skills, posted date and highlight text. Marked pieces are `mark` elements made from text, with no HTML string (`src/components/Highlighted.test.tsx`).
+- The posting page `/postings/<id>` is rendered on the server from Elasticsearch by id. An id that does not match the posting id pattern or is not in the index gives a 404 page. The back link rebuilds the search from the `from` value through the same URL reader, so only known values come back. `tests/integration/byid.test.ts` and `e2e/posting.spec.ts` check it.
+- States: loading shows the text "Loading results" and sets `aria-busy`. Empty shows "No postings match" and a Clear filters button. Status 429 shows "Too many searches, wait a moment", 503 shows "Search is unavailable", anything else shows "Something went wrong with the search", each with a Try again button.
+- Keyboard and screen readers: a skip link comes first, every control can be reached with Tab, the focus ring is 3 pixels wide from the design tokens, results are a list of links, and the status line is a live region that says the result count.
+- Phone layout at 390 pixels: the filters sit behind a Filters button (`aria-expanded`), and the page has no horizontal scroll. axe finds no violations on the search page, the empty state, the error state, a posting page and the 404 page at 1280 and 390 pixels.
+
 ## Test plan
 
-Built (steps 1 and 2): unit tests for the posting validator, the fixture and NDJSON loaders, the parameter parser, the query builder, the highlight splitter, the response mapper, the cache key, the rate limit window boundary with a fake clock and the route handler with fake services. Property tests with fast-check cover the loader (random input loads or gives a clean error), the parameter parser (never throws, returns an object or a field error), the cache key (parameter order and skill order do not matter) and the query builder (only allowed clauses). Integration tests (`npm run test:integration`) run against real Elasticsearch and Redis in Docker, with every count derived by hand from the fixture: q, each filter, salary edges, null and non-USD salaries, a mixed-case skill found by the lowercase value, a script tag in a description returned as text, facet counts, paging with no gaps or repeats, a cache hit on a repeat, the 61st request limited (also through the real server with spoofed headers), Redis down failing open and adding under 200 ms per request after the first, and Elasticsearch down giving 503. They skip with a message when `ES_URL` is not set; `npm run check` sets it.
+Built (steps 1 to 3): unit tests for the posting validator, the fixture and NDJSON loaders, the parameter parser, the query builder, the highlight splitter, the response mapper, the cache key, the rate limit window boundary with a fake clock and the route handler with fake services. Property tests with fast-check cover the loader (random input loads or gives a clean error), the parameter parser (never throws, returns an object or a field error), the cache key (parameter order and skill order do not matter) and the query builder (only allowed clauses). Integration tests (`npm run test:integration`) run against real Elasticsearch and Redis in Docker, with every count derived by hand from the fixture: q, each filter, salary edges, null and non-USD salaries, a mixed-case skill found by the lowercase value, a script tag in a description returned as text, facet counts, paging with no gaps or repeats, a cache hit on a repeat, the 61st request limited (also through the real server with spoofed headers), Redis down failing open and adding under 200 ms per request after the first, and Elasticsearch down giving 503. They skip with a message when `ES_URL` is not set; `npm run check` sets it. Step 3 adds unit tests for the URL state, the loader with abort and debounce, the answer parser and the display text, component tests (Vitest with jsdom) for every page state, a get by id integration test, and Playwright tests against the real server at 1280 and 390 pixels: results as you type with counts derived by hand from the fixture, chips, paging, opening a posting and coming back, the empty state, error states by intercepting `/api/search`, keyboard-only use and axe.
 
 Planned:
 
 - Unit: entitlement logic.
 - Property-based: the validator is planned to reject every record with one field removed or retyped.
 - Rules: Firestore rules tests on the emulator for the entitlement flag.
-- Browser (Playwright with axe): desktop and phone widths, results as you type, filter chips, keyboard use, loading, empty and error states, zero axe violations on each page.
 - Static mode: a test is planned to check that static and server modes give the same hit sets for filter-only queries.
 - The loader is planned to be run once against the real generator export when it exists.
 
@@ -161,11 +174,11 @@ The static mode is planned to be a separate build that reuses `lib/filter` and s
 
 ## Build plan (v0.1)
 
-Steps 1 to 3 are planned to form a walking skeleton that runs end to end. Steps 1 and 2 are built. Every step is planned to update the README status line. The README says which checks run locally.
+Steps 1 to 3 form a walking skeleton that runs end to end, and all three are built. Every step is planned to update the README status line. The README says which checks run locally.
 
 1. Scaffold (built): Next.js, TypeScript strict, lint, Vitest, Playwright, design tokens, docker compose for Elasticsearch and Redis, the posting type with validator and a JSON fixture, CI workflow.
 2. Search API route (built): index mapping (a lowercase normalizer on the skills keyword field), loader, query with filters, facets, highlighting and paging, validation, Redis cache, rate limit, integration tests in Docker.
-3. Search UI: results as you type, filter chips, posting page, loading, empty and error states, keyboard use, phone layout, axe checks.
+3. Search UI (built): results as you type, filter chips, posting page, loading, empty and error states, keyboard use, phone layout, axe checks.
 4. Accounts: Firebase emulator, saved postings and saved searches, rules tests.
 5. Billing: alerts plan, Stripe Checkout through stripe-mock, signed webhook sets the entitlement.
 6. Static demo mode, screenshots, load test numbers, README.

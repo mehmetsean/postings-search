@@ -16,7 +16,7 @@ export type UiState = {
 
 export const emptyState: UiState = { q: "", skills: [], sort: "relevance", page: 1 };
 
-const control = /[\p{Cc}‪-‮⁦-⁩﻿]/gu;
+const control = /[\p{Cc}\u202A-\u202E\u2066-\u2069\uFEFF]/gu;
 
 function oneOf<T extends string>(raw: string | null, list: readonly T[]): T | undefined {
   return list.find((item) => item === raw);

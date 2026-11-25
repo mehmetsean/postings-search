@@ -1,8 +1,8 @@
 # postings-search
 
-A small full-stack job posting search app for learning and portfolio use. It indexes synthetic postings in Elasticsearch, answers filtered and ranked queries through `GET /api/search` and caches results in Redis. A Next.js search interface is planned.
+A small full-stack job posting search app for learning and portfolio use. It indexes synthetic postings in Elasticsearch, answers filtered and ranked queries through `GET /api/search` and caches results in Redis. A Next.js search page and posting page sit on top of that API.
 
-Status: steps 1 and 2 of 7. Built so far: the posting type and zod validator, loaders with clean errors for a JSON fixture and a bulk NDJSON fixture of 24 synthetic postings, the Elasticsearch index mapping and a load script, the search API (parameter parsing, query builder, facets, highlights, paging, Redis cache, rate limit, error codes), a home page that lists the first 10 titles, and tests. The search page is planned to come in later steps. See docs/spec.md for the API contract.
+Status: steps 1 to 3 of 7. Built so far: the posting type and zod validator, loaders with clean errors for a JSON fixture and a bulk NDJSON fixture of 24 synthetic postings, the Elasticsearch index mapping and a load script, the search API (parameter parsing, query builder, facets, highlights, paging, Redis cache, rate limit, error codes), the search page (results as you type, filter chips, sort, paging, loading, empty and error states, keyboard use, phone layout), the posting page at `/postings/<id>`, and tests. Accounts, billing and the static demo are planned for later steps. See docs/spec.md for the API contract and docs/adr/0003-search-ui.md for the page design.
 
 ## Quickstart
 
@@ -26,6 +26,8 @@ This returns `total` 2, the two postings that mention dbt, facets and highlighte
 
 `npm run dev` and `npm run start` run `server.mjs`, a small server around Next.js. It is required for the rate limit: it sets the `x-remote-address` header from the socket, together with a secret header made new at every start, and the route trusts the address only when the secret matches and the value is an IP address. Without `server.mjs`, or behind a reverse proxy, all callers share one rate limit bucket. The server has no login, so keep `HOST` on a loopback address (it warns otherwise).
 
+What to click: open http://127.0.0.1:3000 and type `dbt`. After a short pause the page shows 2 postings and marks the match. Click a chip such as `Remote`, pick `Newest first` in the sort menu, or use `Next` to see page 2 of a longer result. Open a posting, then use `Back to search results` to return to the same search. The address bar holds the whole search, so reload and the back button work. Press `Escape` in the box to clear it. On a 390 pixel wide screen the filters sit behind a `Filters` button. Each of these steps is a test in `e2e/`.
+
 If the index does not exist the API answers 500 `internal`. Run `npm run load-index` first. The load script refuses index names that do not start with `postings`.
 
 ## Checks
@@ -36,7 +38,7 @@ The integration tests (`tests/integration`) create their own indexes (`postings-
 
 The CI workflow runs the same checks, including the integration tests.
 
-The browser tests need Chromium from `npx playwright install`. The `e2e` script builds the app first. The dash check (`scripts/check-dashes.mjs`) reads every tracked file and every new file that git does not ignore. It fails on figure dash, en dash, em dash, horizontal bar, two-em and three-em dash, minus sign, zero-width characters (U+200B to U+200D, U+2060, U+FEFF), direction marks and controls (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), and any character that becomes one of these after NFKC normalization. It checks file names as well as file contents, and a file that is not valid UTF-8 fails. It does not read package-lock.json, files ending in .png, .ico, .woff, .woff2, .pdf or .svgz, or directories and links to directories, but it still checks their names.
+The browser tests need Chromium from `npx playwright install`. The `e2e` script builds the app first. Before the tests, `e2e/global-setup.ts` runs the load script against `ES_URL` (default `http://127.0.0.1:9200`), so the index holds the 24 fixture postings. The browser tests start their own server on port 3100 and use Redis database 2 (the `REDIS_URL` host and port with the database number replaced), where they delete only the keys that start with `rate:` and `search:`. The tests run at 1280 and 390 pixels wide, with axe checks on the search page, the empty state, the error state, a posting page and the 404 page. The dash check (`scripts/check-dashes.mjs`) reads every tracked file and every new file that git does not ignore. It fails on figure dash, en dash, em dash, horizontal bar, two-em and three-em dash, minus sign, zero-width characters (U+200B to U+200D, U+2060, U+FEFF), direction marks and controls (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), and any character that becomes one of these after NFKC normalization. It checks file names as well as file contents, and a file that is not valid UTF-8 fails. It does not read package-lock.json, files ending in .png, .ico, .woff, .woff2, .pdf or .svgz, or directories and links to directories, but it still checks their names.
 
 ## Data
 
