@@ -37,7 +37,7 @@ service cloud.firestore {
     }
 
     match /users/{uid}/savedSearches/{slot} {
-      allow read, delete: if owner(uid) && slot.matches('^s([1-9]|1[0-9]|20)$');
+      allow read, delete: if owner(uid);
       allow create, update: if owner(uid) && slot.matches('^s([1-9]|1[0-9]|20)$') && validSearch();
     }
 

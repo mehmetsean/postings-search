@@ -67,7 +67,7 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
       const snap = await assertSucceeds(alice().doc(path).get());
       expect(snap.data()?.title).toBe("BI Developer");
       await assertSucceeds(alice().doc(path).set({ ...posting(id), title: "BI Developer II" }));
-      await assertSucceeds(alice().collection("users/alice/savedPostings").get());
+      await assertSucceeds(alice().collection("users/alice/savedPostings").orderBy("savedAt", "desc").get());
       await assertSucceeds(alice().doc(path).delete());
       expect((await alice().doc(path).get()).exists).toBe(false);
     });
@@ -147,6 +147,15 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
       expect(snap.data()?.query).toBe("q=dbt");
       await assertSucceeds(alice().doc(path).set({ ...search("remote=remote"), name: "remote" }));
       await assertSucceeds(alice().doc(path).delete());
+    });
+
+    it("lets the owner list the searches in the order the app asks for", async () => {
+      await assertSucceeds(alice().doc(path).set(search()));
+      await assertSucceeds(alice().doc("users/alice/savedSearches/s2").set(search("q=sql")));
+      const snap = await assertSucceeds(alice().collection("users/alice/savedSearches").orderBy("savedAt", "desc").get());
+      expect(snap.docs).toHaveLength(2);
+      await assertFails(bob().collection("users/alice/savedSearches").orderBy("savedAt", "desc").get());
+      await assertFails(anon().collection("users/alice/savedSearches").get());
     });
 
     it("denies another user and a signed-out visitor", async () => {
