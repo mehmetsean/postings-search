@@ -4,15 +4,14 @@ import type { Hit } from "@/lib/ui/response";
 import { Highlighted } from "./Highlighted";
 import { SaveButton } from "./SaveButton";
 
-export function ResultItem({ hit, from }: { hit: Hit; from: string }) {
+export function ResultItem({ hit, from, plainTitle = false }: { hit: Hit; from: string; plainTitle?: boolean }) {
   const titleFragment = hit.highlights.title[0];
   const snippet = hit.highlights.description[0];
+  const title = titleFragment === undefined ? hit.title : <Highlighted segments={titleFragment} />;
   const href = from === "" ? `/postings/${hit.id}` : `/postings/${hit.id}?from=${encodeURIComponent(from)}`;
   return (
     <li className="result">
-      <Link href={href} className="result-title">
-        {titleFragment === undefined ? hit.title : <Highlighted segments={titleFragment} />}
-      </Link>
+      {plainTitle ? <h2 className="result-title">{title}</h2> : <Link href={href} className="result-title">{title}</Link>}
       <p className="result-line">
         {hit.company}, {hit.location}
       </p>

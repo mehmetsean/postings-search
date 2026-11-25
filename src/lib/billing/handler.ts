@@ -22,7 +22,7 @@ async function readAll(reader: ReadableStreamDefaultReader<Uint8Array>): Promise
     if (done) break;
     total += value.byteLength;
     if (total > maxBody) {
-      await reader.cancel();
+      void reader.cancel().catch(() => undefined);
       return tooLarge;
     }
     chunks.push(value);
