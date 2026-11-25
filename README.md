@@ -17,7 +17,7 @@ npm run dev
 
 Checked locally with npm run check: lint, type check, unit tests with coverage, build, browser tests, dash check. CI runs the same checks on every pull request.
 
-The browser tests need Chromium from `npx playwright install`. The `e2e` script builds the app first. The dash check scans tracked and new files, except package-lock.json and binary files, for en dash, em dash, minus sign, horizontal bar and zero-width characters.
+The browser tests need Chromium from `npx playwright install`. The `e2e` script builds the app first. The dash check (`scripts/check-dashes.mjs`) reads every tracked file and every new file that git does not ignore. It fails on figure dash, en dash, em dash, horizontal bar, two-em and three-em dash, minus sign, zero-width characters (U+200B to U+200D, U+2060, U+FEFF), direction marks and controls (U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069), and any character that becomes one of these after NFKC normalization. It checks file names as well as file contents, and a file that is not valid UTF-8 fails. It does not read package-lock.json, files ending in .png, .ico, .woff, .woff2, .pdf or .svgz, or directories and links to directories, but it still checks their names.
 
 `docker-compose.yml` has Elasticsearch 8 and Redis 7 bound to 127.0.0.1 for local use. They are not used yet.
 

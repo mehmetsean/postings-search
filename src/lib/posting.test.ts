@@ -112,6 +112,15 @@ describe("parsePostings", () => {
       new Error("Record 0, field url: Invalid URL"),
     );
   });
+
+  it("gives a clean error for a url that does not parse", () => {
+    for (const url of ["https://", "https://[bad"]) {
+      const result = postingSchema.safeParse({ ...good, url });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((issue) => [issue.path, issue.message])).toEqual([[["url"], "Invalid URL"]]);
+      expect(() => parsePostings([{ ...good, url }])).toThrow(new Error("Record 0, field url: Invalid URL"));
+    }
+  });
 });
 
 describe("parsePostings text rules", () => {
@@ -121,6 +130,22 @@ describe("parsePostings text rules", () => {
         new Error(`Record 0, field ${field}: Must not be blank`),
       );
     }
+  });
+
+  it("treats zero-width characters as blank", () => {
+    const hidden = [0x200b, 0x200c, 0x200d, 0x200e, 0x200f, 0x2060, 0xfeff].map((code) => String.fromCharCode(code));
+    for (const ch of hidden) {
+      expect(() => parsePostings([{ ...good, title: `${ch}${ch}` }])).toThrow(
+        new Error("Record 0, field title: Must not be blank"),
+      );
+    }
+    expect(() => parsePostings([{ ...good, company: ` ${hidden.join("")} ` }])).toThrow(
+      new Error("Record 0, field company: Must not be blank"),
+    );
+    expect(() => parsePostings([{ ...good, skills: ["sql", hidden[0]] }])).toThrow(
+      new Error("Record 0, field skills.1: Must not be blank"),
+    );
+    expect(parsePostings([{ ...good, title: `A${hidden[0]}B` }])[0]?.title).toBe(`A${hidden[0]}B`);
   });
 
   it("rejects a blank skill", () => {

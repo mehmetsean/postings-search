@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
@@ -113,6 +113,25 @@ describe("listFiles", () => {
 
   it("skips deleted files and keeps untracked ones with raw names", () => {
     expect(listFiles(repo).sort()).toEqual([`new${ch(0x2014)}file.txt`, "keep.txt"].sort());
+  });
+
+  it("skips a directory link but reads a file link", () => {
+    const linked = mkdtempSync(path.join(os.tmpdir(), "dashes-links-"));
+    const run = (...args) => execFileSync("git", args, { cwd: linked });
+    run("init", "-q");
+    mkdirSync(path.join(linked, "folder"));
+    writeFileSync(path.join(linked, "folder", "inner.txt"), "plain\n");
+    writeFileSync(path.join(linked, "bad.txt"), `x ${ch(0x2014)}\n`);
+    symlinkSync("folder", path.join(linked, "dirlink"));
+    symlinkSync("bad.txt", path.join(linked, "filelink"));
+    run("add", "dirlink", "filelink", "bad.txt");
+    const at = (name) => path.join(linked, name);
+    expect(listFiles(linked)).toContain("dirlink");
+    quiet((err) => {
+      expect(main([at("dirlink"), at("folder")])).toBe(0);
+      expect(main([at("filelink")])).toBe(1);
+      expect(err).toHaveBeenCalledWith(`${at("filelink")}:1: dash or hidden character`);
+    });
   });
 
   it("lists tracked files of this repo", () => {

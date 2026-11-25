@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -41,6 +41,14 @@ function isSkipped(name) {
   return path.basename(lower) === "package-lock.json" || binaryEndings.some((e) => lower.endsWith(e));
 }
 
+function isFile(name) {
+  try {
+    return statSync(name).isFile();
+  } catch {
+    return false;
+  }
+}
+
 function decode(bytes) {
   return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
 }
@@ -48,7 +56,7 @@ function decode(bytes) {
 function checkOne(name) {
   const problems = [];
   if (findDashes(name).length > 0) problems.push(`${name}: dash or hidden character in file name`);
-  if (isSkipped(name)) return problems;
+  if (isSkipped(name) || !isFile(name)) return problems;
   let text;
   try {
     text = decode(readFileSync(name));

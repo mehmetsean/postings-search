@@ -5,12 +5,27 @@ export const seniorities = ["intern", "junior", "mid", "senior", "staff", "lead"
 export const currencies = ["USD", "EUR", "GBP"] as const;
 export const sources = ["synthetic", "greenhouse", "lever", "ashby"] as const;
 
+const hidden = /[\u200B-\u200F\u2060\uFEFF]/g;
+
+function isBlank(value: string): boolean {
+  return value.replace(hidden, "").trim() === "";
+}
+
+function hasNoLogin(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.username === "" && parsed.password === "";
+  } catch {
+    return true;
+  }
+}
+
 function text(max: number) {
   return z
     .string()
     .min(1)
     .max(max)
-    .refine((value) => value.trim() !== "", "Must not be blank")
+    .refine((value) => !isBlank(value), "Must not be blank")
     .refine((value) => !value.includes("\0"), "Must not contain a NUL character");
 }
 
@@ -39,10 +54,7 @@ export const postingSchema = z
     source: z.enum(sources),
     url: z
       .url({ protocol: /^https?$/ })
-      .refine((value) => {
-        const parsed = new URL(value);
-        return parsed.username === "" && parsed.password === "";
-      }, "URL must not contain a user name or password"),
+      .refine(hasNoLogin, "URL must not contain a user name or password"),
     description: text(20000),
   })
   .refine(
