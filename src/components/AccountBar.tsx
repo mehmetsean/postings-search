@@ -25,6 +25,7 @@ export function AccountBar() {
         <>
           <span>Signed in as {account.email ?? "guest"}</span>
           <Link href="/saved">Saved</Link>
+          <Link href="/alerts">Alerts</Link>
           <button type="button" disabled={busy} onClick={() => void out()}>
             Sign out
           </button>
