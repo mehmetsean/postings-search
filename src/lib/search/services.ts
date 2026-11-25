@@ -6,7 +6,7 @@ import { defaultIndex } from "./mapping";
 
 export type Config = { esUrl: string; redisUrl: string; index: string };
 
-export type Services = { deps: Deps; es: Client; redis: Redis; close: () => Promise<void> };
+export type Services = { deps: Deps; getDoc: (id: string) => Promise<unknown>; es: Client; redis: Redis; close: () => Promise<void> };
 
 export function configFromEnv(): Config {
   return {
@@ -61,16 +61,33 @@ export function createServices(config: Config): Services {
       },
     },
   };
+  const getDoc = async (id: string): Promise<unknown> => {
+    try {
+      const result = await es.get({ index: config.index, id });
+      return result._source ?? null;
+    } catch (error) {
+      if ((error as { statusCode?: number }).statusCode === 404) return null;
+      throw error;
+    }
+  };
   const close = async () => {
     redis.disconnect();
     await es.close();
   };
-  return { deps, es, redis, close };
+  return { deps, getDoc, es, redis, close };
 }
 
 let shared: Services | undefined;
 
-export function sharedDeps(): Deps {
+function sharedServices(): Services {
   shared ??= createServices(configFromEnv());
-  return shared.deps;
+  return shared;
+}
+
+export function sharedDeps(): Deps {
+  return sharedServices().deps;
+}
+
+export function sharedGetDoc(): (id: string) => Promise<unknown> {
+  return sharedServices().getDoc;
 }
