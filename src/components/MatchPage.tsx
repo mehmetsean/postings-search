@@ -43,7 +43,7 @@ function statusText(state: State): string {
   if (state.kind !== "done") return "";
   const count = state.matches.length;
   if (count === 0) return "No matches";
-  return `${count} ${count === 1 ? "match" : "matches"}, best first`;
+  return `${count} ${count === 1 ? "match" : "matches"}, highest score first`;
 }
 
 type Props = { load?: () => Promise<Posting[]> };

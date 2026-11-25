@@ -54,7 +54,7 @@ The static demo has a second page, `match/`, linked from the search page as `Mat
 1. Build and serve the static demo as in the steps above.
 2. Open http://127.0.0.1:3200/postings-search/match/.
 3. Paste plain text such as `Senior analyst, 6 years of experience. SQL, Power BI, dbt.` into the box and click `Match`.
-4. Read the 10 best postings. Each one shows a score out of 100, the matched skills, the missing skills, a sentence about years and a sentence about the level. The page also prints what it read from your text.
+4. Read the 10 top postings. Each one shows a score out of 100, the matched skills, the missing skills, a sentence about years and a sentence about the level. The page also prints what it read from your text.
 
 The text stays in the browser. The page sends no request with it, stores nothing in local storage, session storage or cookies, and does not put it in the address (`e2e-static/match.spec.ts` records every request through the whole flow from the search page). It reads pasted text only, up to 20,000 characters, with no file upload.
 
@@ -74,7 +74,7 @@ How it reads and scores (the rules are in `docs/spec.md` and the choices in `doc
 | random order | 0.000 | 0.002 | 0.004 |
 <!-- match-eval:end -->
 
-The matcher is above the overlap count at every k, and both are far above random order. These rates are from synthetic labels, where each resume is built from the posting it should find. Many postings list the same skills, so the source posting is often tied with others and hit@1 stays low. The rates say nothing about real resumes.
+The matcher is above the overlap count at every k, and both are above random order. These rates are from synthetic labels, where each resume is built from the posting it should find. Many postings list the same skills, so the source posting is often tied with others and hit@1 stays low. The rates say nothing about real resumes.
 
 ## Benchmark
 

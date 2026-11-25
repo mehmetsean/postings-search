@@ -26,7 +26,7 @@ test("ranks ten postings and shows the reasons as text", async ({ page }) => {
   await expect(status(page)).toHaveText("");
   await box(page).fill("Senior analyst. 6 years of experience. SQL and Power BI.");
   await matchButton(page).click();
-  await expect(status(page)).toHaveText("10 matches, best first");
+  await expect(status(page)).toHaveText("10 matches, highest score first");
   await expect(status(page)).toBeFocused();
   const items = page.locator(".result");
   await expect(items).toHaveCount(10);
@@ -59,7 +59,7 @@ test("shows the empty state, the empty input message and the too long message", 
   await noOverflow(page);
   await box(page).fill("sql ".padEnd(20000, "x"));
   await matchButton(page).click();
-  await expect(status(page)).toHaveText("10 matches, best first");
+  await expect(status(page)).toHaveText("10 matches, highest score first");
 });
 
 test("shows an error when the postings file is missing and recovers on the next try", async ({ page }) => {
@@ -71,7 +71,7 @@ test("shows an error when the postings file is missing and recovers on the next 
   expect(await violations(page)).toEqual([]);
   await page.unroute("**/demo/postings.json");
   await matchButton(page).click();
-  await expect(status(page)).toHaveText("10 matches, best first");
+  await expect(status(page)).toHaveText("10 matches, highest score first");
   await expect(page.locator(".error-box")).toHaveCount(0);
 });
 
@@ -84,7 +84,7 @@ test("never sends the resume text anywhere and does not keep it, through the who
   await page.getByRole("link", { name: "Match my resume" }).click();
   await box(page).fill(text);
   await matchButton(page).click();
-  await expect(status(page)).toHaveText("10 matches, best first");
+  await expect(status(page)).toHaveText("10 matches, highest score first");
   await box(page).fill(`${text} dbt`);
   await page.keyboard.press("Tab");
   await page.keyboard.press("Enter");
@@ -118,7 +118,7 @@ test("has no axe violations and no horizontal scroll, with results and a long un
   await noOverflow(page);
   await box(page).fill(`${"a".repeat(5000)} sql python dbt`);
   await matchButton(page).click();
-  await expect(status(page)).toHaveText("10 matches, best first");
+  await expect(status(page)).toHaveText("10 matches, highest score first");
   expect(await violations(page)).toEqual([]);
   await noOverflow(page);
 });
@@ -134,7 +134,7 @@ test("works with the keyboard alone and shows a 3 pixel focus ring on every cont
   await page.keyboard.press("Tab");
   await expect(matchButton(page)).toBeFocused();
   await page.keyboard.press("Enter");
-  await expect(status(page)).toHaveText("10 matches, best first");
+  await expect(status(page)).toHaveText("10 matches, highest score first");
   await expect(status(page)).toBeFocused();
   const result = await tabThroughAll(page);
   expect(result.total).toBeGreaterThanOrEqual(3);

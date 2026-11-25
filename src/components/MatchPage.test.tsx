@@ -25,7 +25,7 @@ describe("MatchPage", () => {
     setup();
     type("Senior analyst with 8 years of experience. SQL, dbt, Python.");
     fireEvent.click(screen.getByRole("button", { name: "Match" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/^\d+ matches?, best first$/));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/^\d+ matches?, highest score first$/));
     const items = screen.getAllByRole("listitem");
     expect(items.length).toBeGreaterThan(0);
     expect(items.length).toBeLessThanOrEqual(10);
@@ -121,6 +121,6 @@ describe("MatchPage", () => {
     setup(async () => [{ ...(postings[0] as Posting), skills: ["sql"] }]);
     type("sql");
     fireEvent.click(screen.getByRole("button", { name: "Match" }));
-    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("1 match, best first"));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("1 match, highest score first"));
   });
 });

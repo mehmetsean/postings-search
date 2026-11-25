@@ -59,7 +59,7 @@ describe("README numbers for the match eval", () => {
 
   it("says the matcher is above the overlap count at every k, from the saved numbers", () => {
     const [matcher, overlap, random] = savedRows(saved);
-    expect(readme).toContain("The matcher is above the overlap count at every k, and both are far above random order.");
+    expect(readme).toContain("The matcher is above the overlap count at every k, and both are above random order.");
     for (const i of [1, 2, 3]) {
       expect(Number(matcher?.[i])).toBeGreaterThan(Number(overlap?.[i]));
       expect(Number(overlap?.[i])).toBeGreaterThan(Number(random?.[i]));
@@ -79,7 +79,7 @@ describe("README numbers for the match eval", () => {
     expect(saved).toContain(`resumes: ${evalCount} synthetic resumes, seed ${evalSeed}`);
     expect(readme).toContain(`It makes ${evalCount} synthetic resumes with seed ${evalSeed} from the ${postings.length} demo postings`);
     expect(readme).toContain(`It looks for the ${skillVocabulary.length} skill words`);
-    expect(readme).toContain(`Read the ${matchLimit} best postings`);
+    expect(readme).toContain(`Read the ${matchLimit} top postings`);
     expect(readme).toContain(`up to ${maxResumeChars.toLocaleString("en-US")} characters`);
     expect(readme).toContain(`The score is ${weights.skills} for the share`);
     expect(readme).toContain(`${weights.years} for the years fit and ${weights.seniority} for the level fit`);

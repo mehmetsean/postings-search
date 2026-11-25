@@ -23,7 +23,7 @@ postings-search is one small full-stack job posting search app for learning and 
 - Accounts: sign in on the emulator, saved postings and saved searches (see the Accounts section and docs/adr/0004-accounts.md). Firestore security rules let only the Admin SDK write the entitlement document, and the billing webhook calls it (see the Billing section). The rules tests use @firebase/rules-unit-testing on the emulator.
 - Alerts plan: a checkout flow against stripe-mock (see the Billing section and docs/adr/0005-billing.md). Payloads are hand-written synthetic events in Stripe's event shape, signed with a local test secret. No Stripe CLI and no Stripe account. The webhook verifies the signature and sets the entitlement flag.
 - Static demo: a separate static build (`npm run build:static`) that searches the prebuilt JSON file in the browser through `lib/filter`, in a reduced mode with no server, accounts, saved items, alerts or posting pages. It uses the base path `/postings-search`, the path of a GitHub Pages site for this repository. Pages is not turned on.
-- Resume matching (static build only): a pasted text resume is parsed in the browser, and the ten best synthetic postings are shown with the reasons. See the Resume matching section and docs/adr/0007-resume-matching.md.
+- Resume matching (static build only): a pasted text resume is parsed in the browser, and the ten top ranked synthetic postings are shown with the reasons. See the Resume matching section and docs/adr/0007-resume-matching.md.
 
 ## Non-goals
 

@@ -2,7 +2,7 @@
 
 ## Problem
 
-A reader should be able to paste a resume and see which synthetic postings fit it best, with the reasons shown. The text is private, so it must stay in the browser. The result should be simple enough to explain line by line, and its quality should be measured instead of claimed.
+A reader should be able to paste a resume and see which synthetic postings rank highest for it, with the reasons shown. The text is private, so it must stay in the browser. The result should be simple enough to explain line by line, and its quality should be measured instead of claimed.
 
 ## Constraints
 
@@ -20,7 +20,7 @@ How to read a resume:
 
 - Embeddings of the text and the postings: needs a model file and a vector search. That means a download in the browser or a server, which the constraints rule out. Not chosen.
 - A language model that extracts fields: needs a model or a hosted service, and the text would leave the browser with a hosted one. Not chosen.
-- Keyword matching against the generator's skill list, with a word boundary rule: no download, runs in a few milliseconds, and every match can be shown. It misses synonyms and skills outside the list. Chosen.
+- Keyword matching against the generator's skill list, with a word boundary rule: no download, and every match can be shown. It misses synonyms and skills outside the list. Chosen.
 
 How to score a posting:
 
@@ -33,7 +33,7 @@ How to rank:
 
 How to measure quality:
 
-- Build resumes from known postings with a seed, so each resume has one label, the posting it was made from. The resume keeps about three quarters of the posting's skills, adds one to three noise skills, and sometimes has years and a level word. Then count how often the label is in the top 1, 5 and 10. Chosen. It is cheap and repeatable, and it is easy in one way (the resume is built from the posting) and hard in another (many postings list the same skills and cannot be told apart).
+- Build resumes from known postings with a seed, so each resume has one label, the posting it was made from. The resume keeps about three quarters of the posting's skills, adds one to three noise skills, and sometimes has years and a level word. Then count how often the label is in the top 1, 5 and 10. Chosen. It is repeatable from a seed, and it is easy in one way (the resume is built from the posting) and hard in another (many postings list the same skills and cannot be told apart).
 - Real resumes with human labels: not available and not allowed in this repository, which holds synthetic data only.
 
 ## Choice
