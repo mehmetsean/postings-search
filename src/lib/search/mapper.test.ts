@@ -55,8 +55,8 @@ describe("toResponse", () => {
   const es: EsResponse = {
     hits: { total: { value: 11 }, hits: [{ _source: source }] },
     aggregations: {
-      remote: { buckets: [{ key: "hybrid", doc_count: 7 }, { key: "remote", doc_count: 4 }] },
-      seniority: { buckets: [{ key: "mid", doc_count: 11 }] },
+      remote: { values: { buckets: [{ key: "hybrid", doc_count: 7 }, { key: "remote", doc_count: 4 }] } },
+      seniority: { values: { buckets: [{ key: "mid", doc_count: 11 }] } },
     },
   };
 

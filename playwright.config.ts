@@ -13,7 +13,7 @@ export default defineConfig({
   ],
   webServer: {
     command: "node server.mjs",
-    env: { NODE_ENV: "production", HOST: "127.0.0.1", PORT: String(port), ES_URL: esUrl, REDIS_URL: redisUrl },
+    env: { NODE_ENV: "production", HOST: "127.0.0.1", PORT: String(port), ES_URL: esUrl, REDIS_URL: redisUrl, SEARCH_NOW: "2026-11-24T00:00:00Z" },
     url: `http://127.0.0.1:${port}`,
     reuseExistingServer: false,
     timeout: 60000,

@@ -7,6 +7,7 @@ import { checkRate, type Counter } from "./ratelimit";
 export type Deps = {
   index: string;
   now: () => number;
+  queryNow?: () => number;
   remoteAddress: (request: Request) => string;
   search: (body: Record<string, unknown>) => Promise<EsResponse>;
   cacheGet: (key: string) => Promise<string | null>;
@@ -63,7 +64,7 @@ export async function handleSearch(request: Request, deps: Deps): Promise<Respon
     return Response.json({ ...hit, cached: true, tookMs: deps.now() - started }, { headers: { "cache-control": "no-store" } });
   }
   try {
-    const es = await deps.search(buildQuery(parsed.params, new Date(started)));
+    const es = await deps.search(buildQuery(parsed.params, new Date(deps.queryNow?.() ?? started)));
     if (es.timed_out === true || (es._shards?.failed ?? 0) > 0) {
       return fail(503, "search_unavailable", "Search is not available");
     }

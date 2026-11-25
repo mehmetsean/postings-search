@@ -12,14 +12,14 @@ function params(query: string): SearchParams {
 }
 
 function filterOf(query: string): unknown[] {
-  const body = buildQuery(params(query), now) as { query: { bool: { filter: unknown[] } } };
-  return body.query.bool.filter;
+  const body = buildQuery(params(query), now) as { post_filter: { bool: { filter: unknown[] } } };
+  return body.post_filter.bool.filter;
 }
 
 describe("buildQuery", () => {
   it("matches all for an empty query with no filters", () => {
     const body = buildQuery(params(""), now) as { query: unknown; from: number; size: number };
-    expect(body.query).toEqual({ bool: { must: [{ match_all: {} }], filter: [] } });
+    expect(body.query).toEqual({ bool: { must: [{ match_all: {} }] } });
     expect([body.from, body.size]).toEqual([0, 20]);
   });
 
@@ -67,9 +67,9 @@ describe("buildQuery", () => {
   it("uses the injected clock for postedWithin", () => {
     expect(filterOf("postedWithin=7")).toEqual([{ range: { posted_date: { gte: "2026-11-09" } } }]);
     const later = buildQuery(params("postedWithin=7"), new Date("2026-12-01T00:00:00Z")) as {
-      query: { bool: { filter: unknown[] } };
+      post_filter: { bool: { filter: unknown[] } };
     };
-    expect(later.query.bool.filter).toEqual([{ range: { posted_date: { gte: "2026-11-24" } } }]);
+    expect(later.post_filter.bool.filter).toEqual([{ range: { posted_date: { gte: "2026-11-24" } } }]);
   });
 
   it("computes cutoff dates across a month and year end", () => {
@@ -89,6 +89,39 @@ describe("buildQuery", () => {
     expect([body.from, body.size]).toEqual([20, 10]);
     const last = buildQuery(params("page=20&pageSize=50"), now) as { from: number; size: number };
     expect(last.from + last.size).toBe(1000);
+  });
+
+  it("keeps the facets free of their own filter", () => {
+    const body = buildQuery(params("q=sql&remote=remote&seniority=senior&skills=dbt&postedWithin=7"), now) as {
+      query: unknown;
+      aggs: Record<string, unknown>;
+    };
+    const remote = { term: { remote_policy: "remote" } };
+    const senior = { term: { seniority: "senior" } };
+    const skill = { term: { skills: "dbt" } };
+    const posted = { range: { posted_date: { gte: "2026-11-09" } } };
+    expect(body.query).toEqual({
+      bool: { must: [{ multi_match: { query: "sql", fields: ["title^3", "skills.text^2", "description"], operator: "and" } }] },
+    });
+    expect(body.aggs.remote).toEqual({
+      filter: { bool: { filter: [senior, skill, posted] } },
+      aggs: { values: { terms: { field: "remote_policy", size: 3 } } },
+    });
+    expect(body.aggs.seniority).toEqual({
+      filter: { bool: { filter: [remote, skill, posted] } },
+      aggs: { values: { terms: { field: "seniority", size: 6 } } },
+    });
+    expect(body.aggs.skills).toEqual({
+      filter: { bool: { filter: [remote, senior, skill, posted] } },
+      aggs: { values: { terms: { field: "skills", size: 20 } } },
+    });
+  });
+
+  it("gives every facet an empty filter when nothing is set", () => {
+    const body = buildQuery(params(""), now) as { aggs: Record<string, { filter: unknown }> };
+    for (const name of ["remote", "seniority", "skills"]) {
+      expect(body.aggs[name]?.filter).toEqual({ bool: { filter: [] } });
+    }
   });
 
   it("asks for fixed highlight tags and three facets", () => {
@@ -124,11 +157,12 @@ describe("buildQuery properties", () => {
         const result = parseParams(new URLSearchParams(unique));
         if (!result.ok) return;
         const body = buildQuery(result.params, now) as {
-          query: { bool: { must: Record<string, unknown>[]; filter: Record<string, unknown>[] } };
+          query: { bool: { must: Record<string, unknown>[] } };
+          post_filter: { bool: { filter: Record<string, unknown>[] } };
         };
         expect(Object.keys(body.query)).toEqual(["bool"]);
         expect(["match_all", "multi_match"]).toContain(Object.keys(body.query.bool.must[0] ?? {})[0]);
-        for (const clause of body.query.bool.filter) {
+        for (const clause of body.post_filter.bool.filter) {
           expect(Object.keys(clause)).toHaveLength(1);
           expect(allowed.has(Object.keys(clause)[0] ?? "")).toBe(true);
           seen += 1;

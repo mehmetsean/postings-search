@@ -49,10 +49,22 @@ test("a filter chip narrows the result and the URL keeps it after a reload", asy
   await page.getByRole("button", { name: /^Remote \(/ }).click();
   await expect(status(page)).toHaveText("6 postings found, page 1 of 1");
   await expect(page).toHaveURL(/\?q=sql&remote=remote$/);
+  await expect(page.getByRole("button", { name: "Hybrid (7)" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "On site (3)" })).toBeVisible();
   await page.reload();
   await expect(status(page)).toHaveText("6 postings found, page 1 of 1");
   await openFilters(page, info.project.name);
   await expect(page.getByRole("button", { name: /^Remote \(/ })).toHaveAttribute("aria-pressed", "true");
+});
+
+test("a second remote value can be picked after the first", async ({ page }, info) => {
+  await page.goto("/?q=sql&remote=remote");
+  await expect(status(page)).toHaveText("6 postings found, page 1 of 1");
+  await openFilters(page, info.project.name);
+  await page.getByRole("button", { name: "Hybrid (7)" }).click();
+  await expect(status(page)).toHaveText("7 postings found, page 1 of 1");
+  await expect(page).toHaveURL(/\?q=sql&remote=hybrid$/);
+  await expect(page.getByRole("button", { name: "Hybrid (7)" })).toHaveAttribute("aria-pressed", "true");
 });
 
 test("the back button restores the earlier search", async ({ page }, info) => {
@@ -80,11 +92,14 @@ test("the posted within chip and the sort menu go into the URL", async ({ page }
   await page.goto("/");
   await expect(status(page)).toHaveText("24 postings found, page 1 of 3");
   await openFilters(page, info.project.name);
-  await page.getByRole("button", { name: "365 days" }).click();
-  await expect(page).toHaveURL(/postedWithin=365/);
+  await page.getByRole("button", { name: "30 days" }).click();
+  await expect(page).toHaveURL(/postedWithin=30/);
+  await expect(status(page)).toHaveText("12 postings found, page 1 of 2");
   await page.getByLabel("Sort").selectOption("date");
-  await expect(page).toHaveURL(/postedWithin=365&sort=date/);
-  await expect(status(page)).toContainText("postings found");
+  await expect(page).toHaveURL(/postedWithin=30&sort=date/);
+  await expect(titles(page).first()).toHaveText("Junior Data Analyst");
+  await page.goto("/?postedWithin=7");
+  await expect(page.getByText("No postings match")).toBeVisible();
 });
 
 test("sort by newest puts the latest posting first", async ({ page }) => {

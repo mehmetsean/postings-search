@@ -91,7 +91,7 @@ Filter rules:
 - `location` needs every word, in any order and any case.
 - `skills` needs every listed skill. Skills match whatever the case in the stored posting, because the skills field has a lowercase normalizer.
 - The salary filter matches a posting when its range overlaps the requested range, edges included. Only USD postings with both salary fields set can match. Postings in other currencies or with a null salary never match a salary filter. A request with only `salaryMin` keeps postings whose top salary is at least that value. A request with only `salaryMax` keeps postings whose bottom salary is at most that value.
-- `postedWithin` keeps postings with a posted date on or after today minus that many days, in UTC. The clock is injected and pinned in tests.
+- `postedWithin` keeps postings with a posted date on or after today minus that many days, in UTC. The clock is injected and pinned in tests. The environment variable `SEARCH_NOW` pins it for the browser tests (`e2e/search.spec.ts` checks 12 postings for 30 days and none for 7 days).
 - Responses show salary fields as null when the posting has none.
 
 Control characters: `q`, `location` and `skills` reject Unicode category Cc (U+0000 to U+001F and U+007F to U+009F), the direction controls U+202A to U+202E and U+2066 to U+2069, and U+FEFF. No other character is rejected for this rule; the zero-width non-joiner U+200C and joiner U+200D are allowed because real text needs them (tested).
@@ -119,7 +119,7 @@ Response 200:
 }
 ```
 
-Facets count the postings that match the query and the filters. The skills facet shows the 20 most common skills, lowercase.
+Facets count the postings that match the query. The filters sit in `post_filter`, and each facet is a filter aggregation that applies every filter except its own: the remote facet ignores `remote`, the seniority facet ignores `seniority`, so the other values stay listed with their counts. The skills facet applies all filters, because each chosen skill narrows the result. Integration tests check this with counts derived by hand from the fixture. The skills facet shows the 20 most common skills, lowercase.
 
 Highlights are lists of fragments, and each fragment is a list of segments with a `mark` flag. Elasticsearch gets fixed pre and post tags and escapes the text; the mapper splits on the tags and decodes the escapes, so the UI renders segments as text, never as HTML.
 
@@ -137,7 +137,7 @@ Design choices are in docs/adr/0003-search-ui.md. Each line names the test that 
 - The address bar holds the whole search: `q`, `remote`, `seniority`, `skills`, `salaryMin`, `salaryMax`, `postedWithin`, `sort` and `page`, with the same names and rules as the API. Values the API would reject are dropped when the page reads the URL. `src/lib/ui/state.test.ts` has a property test that the API accepts every query the page builds. `e2e/search.spec.ts` checks reload, the back button and an invalid URL.
 - Typing waits 250 ms after the last key, then replaces the URL, which starts one request. Enter searches at once. Escape clears the box and the search. `src/components/SearchApp.test.tsx` checks the timing with a fake clock, and `e2e/keyboard.spec.ts` checks Enter and Escape in a browser.
 - A newer request aborts the older one, and an answer from an older request is dropped even if its fetch ignores the abort. `src/lib/ui/loader.test.ts` and `src/components/SearchApp.test.tsx` check it, and `e2e/search.spec.ts` delays the older answer in a browser.
-- Changing a filter, the sort or the query sets the page back to 1. Chips come from the facet counts of the answer. A filter that is set stays visible with count 0 when the facets no longer list it. The salary range is a small form with two whole numbers in USD.
+- Changing a filter, the sort or the query sets the page back to 1. Chips come from the facet counts of the answer, and a user can pick another remote or seniority value after the first (`e2e/search.spec.ts`). A filter that is set stays visible with count 0 when the facets do not list it. The salary range is a small form with two whole numbers in USD.
 - Each result shows title, company, location, remote policy, seniority, salary or "Salary not listed", skills, posted date and highlight text. Marked pieces are `mark` elements made from text, with no HTML string (`src/components/Highlighted.test.tsx`).
 - The posting page `/postings/<id>` is rendered on the server from Elasticsearch by id. An id that does not match the posting id pattern or is not in the index gives a 404 page. The back link rebuilds the search from the `from` value through the same URL reader, so only known values come back. `tests/integration/byid.test.ts` and `e2e/posting.spec.ts` check it.
 - States: loading shows the text "Loading results" and sets `aria-busy`. Empty shows "No postings match" and a Clear filters button. Status 429 shows "Too many searches, wait a moment", 503 shows "Search is unavailable", anything else shows "Something went wrong with the search", each with a Try again button.

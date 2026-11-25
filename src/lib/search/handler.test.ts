@@ -26,7 +26,7 @@ const esAnswer: EsResponse = {
       },
     ],
   },
-  aggregations: { remote: { buckets: [{ key: "onsite", doc_count: 1 }] } },
+  aggregations: { remote: { values: { buckets: [{ key: "onsite", doc_count: 1 }] } } },
 };
 
 type Fake = Deps & {
@@ -87,6 +87,12 @@ describe("handleSearch success", () => {
     const deps = fake();
     await handleSearch(get("postedWithin=7"), deps);
     expect(JSON.stringify(deps.bodies[0])).toContain('"gte":"2026-11-09"');
+  });
+
+  it("uses queryNow for the date cutoff when it is set", async () => {
+    const deps = fake({ queryNow: () => Date.parse("2026-11-24T00:00:00Z") });
+    await handleSearch(get("postedWithin=7"), deps);
+    expect(JSON.stringify(deps.bodies[0])).toContain('"gte":"2026-11-17"');
   });
 
   it("stores a miss for 30 seconds and serves the repeat from the cache", async () => {

@@ -63,7 +63,7 @@ Posting page:
 
 ## Consequences
 
-- Facet counts describe the current result, so after choosing a remote policy the other policies are no longer listed. A chosen filter stays visible. Counting each facet without its own filter is not built.
+- The remote and seniority facets are counted without their own filter, so a user can switch to another value. The skills facet keeps every filter, because chosen skills narrow the result further. The query side is described in the spec.
 - The back button skips the words typed before an Enter or a chip click. Tests in `e2e/search.spec.ts` check back after a chip click.
 - Paging beyond the last page shows the empty state, because the API returns no hits there.
 - Component tests mock `next/navigation`, so the Playwright tests are the check that the real router and the URL agree.

@@ -36,10 +36,16 @@ function salaryClauses(params: SearchParams): Clause[] {
   return clauses;
 }
 
-function filters(params: SearchParams, now: Date): Clause[] {
+function remoteClauses(params: SearchParams): Clause[] {
+  return params.remote === undefined ? [] : [{ term: { remote_policy: params.remote } }];
+}
+
+function seniorityClauses(params: SearchParams): Clause[] {
+  return params.seniority === undefined ? [] : [{ term: { seniority: params.seniority } }];
+}
+
+function otherClauses(params: SearchParams, now: Date): Clause[] {
   const list: Clause[] = [];
-  if (params.remote !== undefined) list.push({ term: { remote_policy: params.remote } });
-  if (params.seniority !== undefined) list.push({ term: { seniority: params.seniority } });
   if (params.location !== undefined) list.push({ match: { location: { query: params.location, operator: "and" } } });
   for (const skill of params.skills) list.push({ term: { skills: skill } });
   list.push(...salaryClauses(params));
@@ -47,6 +53,14 @@ function filters(params: SearchParams, now: Date): Clause[] {
     list.push({ range: { posted_date: { gte: cutoffDate(now, params.postedWithin) } } });
   }
   return list;
+}
+
+function filters(params: SearchParams, now: Date): Clause[] {
+  return [...remoteClauses(params), ...seniorityClauses(params), ...otherClauses(params, now)];
+}
+
+function facet(field: string, size: number, filter: Clause[]): Clause {
+  return { filter: { bool: { filter } }, aggs: { values: { terms: { field, size } } } };
 }
 
 function textClause(q: string): Clause {
@@ -61,7 +75,8 @@ function sortClause(params: SearchParams): Clause[] {
 
 export function buildQuery(params: SearchParams, now: Date): Record<string, unknown> {
   return {
-    query: { bool: { must: [textClause(params.q)], filter: filters(params, now) } },
+    query: { bool: { must: [textClause(params.q)] } },
+    post_filter: { bool: { filter: filters(params, now) } },
     sort: sortClause(params),
     from: (params.page - 1) * params.pageSize,
     size: params.pageSize,
@@ -77,9 +92,9 @@ export function buildQuery(params: SearchParams, now: Date): Record<string, unkn
       },
     },
     aggs: {
-      remote: { terms: { field: "remote_policy", size: 3 } },
-      seniority: { terms: { field: "seniority", size: 6 } },
-      skills: { terms: { field: "skills", size: 20 } },
+      remote: facet("remote_policy", 3, [...seniorityClauses(params), ...otherClauses(params, now)]),
+      seniority: facet("seniority", 6, [...remoteClauses(params), ...otherClauses(params, now)]),
+      skills: facet("skills", 20, filters(params, now)),
     },
   };
 }

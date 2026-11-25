@@ -215,6 +215,42 @@ describe.skipIf(!enabled)("search against Elasticsearch and Redis", () => {
     });
   });
 
+  describe("facets with a filter set", () => {
+    it("keeps the other remote values for the q match", async () => {
+      const body = await json(deps, "q=sql&remote=remote");
+      expect(body.total).toBe(6);
+      expect(body.facets.remote).toEqual([
+        { value: "hybrid", count: 7 },
+        { value: "remote", count: 6 },
+        { value: "onsite", count: 3 },
+      ]);
+      expect(body.facets.seniority).toEqual([
+        { value: "senior", count: 3 },
+        { value: "mid", count: 2 },
+        { value: "staff", count: 1 },
+      ]);
+    });
+
+    it("keeps the other seniority values for the q match", async () => {
+      const body = await json(deps, "q=sql&seniority=senior");
+      expect(body.total).toBe(4);
+      expect(body.facets.seniority).toEqual([
+        { value: "mid", count: 7 },
+        { value: "senior", count: 4 },
+        { value: "intern", count: 2 },
+        { value: "junior", count: 1 },
+        { value: "lead", count: 1 },
+        { value: "staff", count: 1 },
+      ]);
+    });
+
+    it("still counts skills under every filter", async () => {
+      const body = await json(deps, "remote=remote&seniority=senior");
+      expect(body.total).toBe(3);
+      expect(body.facets.skills.find((f) => f.value === "python")).toEqual({ value: "python", count: 2 });
+    });
+  });
+
   describe("highlight", () => {
     it("marks a word in the description", async () => {
       const body = await json(deps, "q=dbt");
