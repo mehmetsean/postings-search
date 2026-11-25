@@ -35,6 +35,14 @@ describe("loadFixture", () => {
     expect(postings.every((p) => p.source === "synthetic")).toBe(true);
   });
 
+  it("uses only made up hosts in urls", () => {
+    expect(postings.length).toBeGreaterThan(0);
+    for (const posting of postings) {
+      const host = new URL(posting.url).hostname;
+      expect(host === "example.com" || host.endsWith(".example")).toBe(true);
+    }
+  });
+
   it("reads another file when a path is given", () => {
     const one = temp("one.json", "[" + JSON.stringify(postings[0]) + "]");
     expect(loadFixture(one)).toHaveLength(1);

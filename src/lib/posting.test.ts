@@ -114,6 +114,51 @@ describe("parsePostings", () => {
   });
 });
 
+describe("parsePostings text rules", () => {
+  it("rejects blank text fields", () => {
+    for (const field of ["title", "company", "location", "description"]) {
+      expect(() => parsePostings([{ ...good, [field]: "   " }])).toThrow(
+        new Error(`Record 0, field ${field}: Must not be blank`),
+      );
+    }
+  });
+
+  it("rejects a blank skill", () => {
+    expect(() => parsePostings([{ ...good, skills: ["sql", " "] }])).toThrow(
+      new Error("Record 0, field skills.1: Must not be blank"),
+    );
+  });
+
+  it("keeps the stored text as given", () => {
+    expect(parsePostings([{ ...good, title: " Padded " }])[0]?.title).toBe(" Padded ");
+  });
+
+  it("rejects NUL in text fields and skills", () => {
+    for (const field of ["title", "company", "location", "description"]) {
+      expect(() => parsePostings([{ ...good, [field]: "a\0b" }])).toThrow(
+        new Error(`Record 0, field ${field}: Must not contain a NUL character`),
+      );
+    }
+    expect(() => parsePostings([{ ...good, skills: ["a\0b"] }])).toThrow(
+      new Error("Record 0, field skills.0: Must not contain a NUL character"),
+    );
+  });
+
+  it("rejects skills that differ only by case", () => {
+    expect(() => parsePostings([{ ...good, skills: ["SQL", "sql"] }])).toThrow(
+      new Error("Record 0, field skills: Skills must be unique"),
+    );
+  });
+
+  it("rejects a url with a user name or password", () => {
+    for (const url of ["https://user@example.com/a", "https://user:pw@example.com/a", "https://:pw@example.com/a"]) {
+      expect(() => parsePostings([{ ...good, url }])).toThrow(
+        new Error("Record 0, field url: URL must not contain a user name or password"),
+      );
+    }
+  });
+});
+
 describe("parsePostings boundaries", () => {
   it("checks the id length", () => {
     expect(parsePostings([withId(8)])).toHaveLength(1);
@@ -151,7 +196,8 @@ describe("parsePostings boundaries", () => {
   });
 });
 
-const text = (max: number) => fc.string({ minLength: 1, maxLength: max });
+const text = (max: number) =>
+  fc.string({ minLength: 1, maxLength: max }).filter((value) => value.trim() !== "");
 
 const validRecord = fc.record({
   id: fc.stringMatching(/^[a-z0-9-]{8,64}$/),
@@ -163,7 +209,7 @@ const validRecord = fc.record({
   salary_min: fc.option(fc.nat(500000), { nil: null }),
   salary_max: fc.option(fc.nat(500000), { nil: null }),
   currency: fc.constantFrom("USD", "EUR", "GBP"),
-  skills: fc.uniqueArray(text(40), { maxLength: 10 }),
+  skills: fc.uniqueArray(text(40), { maxLength: 10, selector: (item) => item.toLowerCase() }),
   years_experience: fc.option(fc.nat(40), { nil: null }),
   posted_date: fc
     .date({ min: new Date("2020-01-01"), max: new Date("2030-01-01"), noInvalidDate: true })

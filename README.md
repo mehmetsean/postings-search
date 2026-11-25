@@ -15,7 +15,7 @@ npm run dev
 
 ## Checks
 
-Checked locally with npm run check: lint, type check, unit tests with coverage, build, browser tests, dash check. CI starts when the repo is public.
+Checked locally with npm run check: lint, type check, unit tests with coverage, build, browser tests, dash check. CI runs the same checks on every pull request.
 
 The browser tests need Chromium from `npx playwright install`. The `e2e` script builds the app first. The dash check scans tracked and new files, except package-lock.json and binary files, for en dash, em dash, minus sign, horizontal bar and zero-width characters.
 

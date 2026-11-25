@@ -2,12 +2,13 @@
 
 ## data/fixture/postings.json
 
-- 24 postings, written by hand. All companies, places, salaries and texts are made up.
+- 24 postings, written by hand. All companies, places, salaries and texts are made up, and every url host is example.com or ends with .example, checked in src/lib/fixture.test.ts.
 - Synthetic data only. Every record has source "synthetic".
 - The shape follows the planned export of a separate synthetic generator that is not public yet, as described by data/schema/posting.schema.json.
 - An NDJSON fixture is planned for step 2.
 - License: all rights reserved, same as the rest of the repository.
-- Salaries are annual amounts in the currency of the record.
+- Salaries are annual amounts by convention, in the currency of the record.
+- The salary order rule (salary_min not above salary_max) exists only in the zod schema, not in the JSON Schema file.
 
 Expected counts, counted by hand while writing the file:
 

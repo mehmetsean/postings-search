@@ -5,28 +5,45 @@ export const seniorities = ["intern", "junior", "mid", "senior", "staff", "lead"
 export const currencies = ["USD", "EUR", "GBP"] as const;
 export const sources = ["synthetic", "greenhouse", "lever", "ashby"] as const;
 
+function text(max: number) {
+  return z
+    .string()
+    .min(1)
+    .max(max)
+    .refine((value) => value.trim() !== "", "Must not be blank")
+    .refine((value) => !value.includes("\0"), "Must not contain a NUL character");
+}
+
 const money = z.number().int().min(0).nullable();
 
 export const postingSchema = z
   .strictObject({
     id: z.string().regex(/^[a-z0-9-]{8,64}$/),
-    title: z.string().min(1).max(200),
-    company: z.string().min(1).max(120),
-    location: z.string().min(1).max(120),
+    title: text(200),
+    company: text(120),
+    location: text(120),
     remote_policy: z.enum(remotePolicies),
     seniority: z.enum(seniorities),
     salary_min: money,
     salary_max: money,
     currency: z.enum(currencies),
     skills: z
-      .array(z.string().min(1).max(40))
+      .array(text(40))
       .max(40)
-      .refine((list) => new Set(list).size === list.length, "Skills must be unique"),
+      .refine(
+        (list) => new Set(list.map((item) => item.toLowerCase())).size === list.length,
+        "Skills must be unique",
+      ),
     years_experience: z.number().int().min(0).max(40).nullable(),
     posted_date: z.iso.date(),
     source: z.enum(sources),
-    url: z.url({ protocol: /^https?$/ }),
-    description: z.string().min(1).max(20000),
+    url: z
+      .url({ protocol: /^https?$/ })
+      .refine((value) => {
+        const parsed = new URL(value);
+        return parsed.username === "" && parsed.password === "";
+      }, "URL must not contain a user name or password"),
+    description: text(20000),
   })
   .refine(
     (p) => p.salary_min === null || p.salary_max === null || p.salary_min <= p.salary_max,
