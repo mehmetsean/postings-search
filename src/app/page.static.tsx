@@ -7,6 +7,9 @@ export default function StaticHome() {
       <header>
         <h1>postings-search</h1>
         <p className="lead">Search over synthetic job postings.</p>
+        <p>
+          <a href="match/">Match my resume</a>
+        </p>
       </header>
       <aside className="demo-note" aria-label="About this demo">
         <p>

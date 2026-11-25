@@ -10,7 +10,7 @@ export async function noOverflow(page: Page): Promise<void> {
 
 export async function tabThroughAll(page: Page): Promise<{ total: number; seen: number; bad: string[] }> {
   const total = await page.evaluate(() => {
-    const items = [...document.querySelectorAll<HTMLElement>("a[href], button, input, select")].filter(
+    const items = [...document.querySelectorAll<HTMLElement>("a[href], button, input, select, textarea")].filter(
       (el) => el.getClientRects().length > 0 && !el.hasAttribute("disabled"),
     );
     items.forEach((el, i) => el.setAttribute("data-tab-id", String(i)));

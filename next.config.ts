@@ -8,6 +8,7 @@ const staticConfig: NextConfig = {
   basePath,
   pageExtensions: ["static.tsx"],
   distDir: "out",
+  trailingSlash: true,
   env: { NEXT_PUBLIC_BASE_PATH: basePath },
 };
 
