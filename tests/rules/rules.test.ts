@@ -3,6 +3,8 @@ import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestE
 import firebase from "firebase/compat/app";
 import { getApps, initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { setAlertsEntitlement } from "../../src/lib/accounts/entitlement";
+import { toSavedPosting, toSavedSearch } from "../../src/lib/accounts/model";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 const emulator = process.env.FIRESTORE_EMULATOR_HOST;
@@ -45,6 +47,17 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
       await context.firestore().doc(path).set(data);
     });
   }
+
+  describe("documents built by the model", () => {
+    it("pass the rules", async () => {
+      const built = toSavedPosting({ id, title: " BI Developer ", company: "Northwind" });
+      const made = toSavedSearch("dbt", "q=DBT&page=4&skills=SQL,dbt", ["s1"]);
+      if (!built.ok || !made.ok) throw new Error("model rejected valid input");
+      await assertSucceeds(alice().doc(`users/alice/savedPostings/${id}`).set({ ...built.value, savedAt: stamp() }));
+      await assertSucceeds(alice().doc(`users/alice/savedSearches/${made.value.id}`).set({ name: made.value.name, query: made.value.query, savedAt: stamp() }));
+      expect(made.value.id).toBe("s2");
+    });
+  });
 
   describe("saved postings", () => {
     const path = `users/alice/savedPostings/${id}`;
@@ -98,6 +111,11 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
       await assertFails(alice().doc(path).set({ ...posting(id), company: "" }));
       await assertFails(alice().doc(path).set({ ...posting(id), company: "x".repeat(121) }));
       await assertSucceeds(alice().doc(path).set({ ...posting(id), title: "x".repeat(200), company: "y".repeat(120) }));
+    });
+
+    it("counts the longest posting texts that the posting schema allows", async () => {
+      await assertSucceeds(alice().doc(path).set({ ...posting(id), title: "\u00e9".repeat(200), company: "\u00e9".repeat(120) }));
+      await assertSucceeds(alice().doc(path).set({ ...posting(id), title: "\u{1F600}".repeat(100), company: "\u20ac".repeat(120) }));
     });
 
     it("rejects a postingId that differs from the document id", async () => {
@@ -179,7 +197,7 @@ describe.skipIf(emulator === undefined)("firestore rules", () => {
 
     it("lets only the Admin SDK write it, and the owner read it", async () => {
       const admin = getApps()[0] ?? initializeApp({ projectId: project });
-      await getFirestore(admin).doc(path).set({ active: true, updatedAt: new Date() });
+      await setAlertsEntitlement(getFirestore(admin), "alice", true, new Date());
       const snap = await assertSucceeds(alice().doc(path).get());
       expect(snap.data()?.active).toBe(true);
     });
