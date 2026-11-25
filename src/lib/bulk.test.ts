@@ -3,7 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { loadBulk, parseBulk } from "./bulk";
+import { loadBulk, parseBulk, toOperations } from "./bulk";
 import { loadFixture } from "./fixture";
 import type { Posting } from "./posting";
 
@@ -92,6 +92,16 @@ describe("parseBulk", () => {
   });
 });
 
+describe("toOperations", () => {
+  it("makes an action and a document for each entry with the app index and the id", () => {
+    const ops = toOperations(parseBulk(pair("test-0001-aaa") + pair("test-0002-bbb"), "mine"));
+    expect(ops).toHaveLength(4);
+    expect(ops[0]).toEqual({ index: { _index: "mine", _id: "test-0001-aaa" } });
+    expect((ops[1] as Posting).id).toBe("test-0001-aaa");
+    expect(ops[2]).toEqual({ index: { _index: "mine", _id: "test-0002-bbb" } });
+  });
+});
+
 describe("loadBulk", () => {
   it("reads the NDJSON fixture", () => {
     const entries = loadBulk("mine");
@@ -123,10 +133,9 @@ describe("loadBulk", () => {
   });
 });
 
-const lineChoice = fc.constantFrom(
+const junk = fc.constantFrom(
   action,
   doc("test-0001-aaa"),
-  doc("test-0002-bbb"),
   "{}",
   "",
   "{oops",
@@ -135,13 +144,18 @@ const lineChoice = fc.constantFrom(
   JSON.stringify({ ...base, id: "x" }),
 );
 
+const chunk = fc.oneof(
+  { weight: 4, arbitrary: fc.constantFrom("test-0001-aaa", "test-0002-bbb", "test-0003-ccc").map((id) => [action, doc(id)]) },
+  { weight: 1, arbitrary: junk.map((line) => [line]) },
+);
+
 const clean = /^(Bulk file (is empty|has an odd number of lines)|Bulk line \d+( is not valid JSON|: action line must be an index action|, field .+))$/;
 
 describe("parseBulk properties", () => {
   it("either loads or gives a clean error", () => {
     let loaded = 0;
     fc.assert(
-      fc.property(fc.array(lineChoice, { maxLength: 8 }), (lines) => {
+      fc.property(fc.array(chunk, { maxLength: 4 }).map((list) => list.flat()), (lines) => {
         const text = lines.length === 0 ? "" : lines.join("\n") + "\n";
         try {
           const entries = parseBulk(text, "mine");

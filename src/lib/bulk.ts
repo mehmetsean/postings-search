@@ -42,3 +42,7 @@ export function parseBulk(text: string, index: string): BulkEntry[] {
 export function loadBulk(index: string, file: string = defaultBulkFile): BulkEntry[] {
   return parseBulk(readText(file), index);
 }
+
+export function toOperations(entries: BulkEntry[]): Record<string, unknown>[] {
+  return entries.flatMap((e) => [{ index: { _index: e.index, _id: e.posting.id } }, e.posting]);
+}
