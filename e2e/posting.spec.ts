@@ -32,3 +32,13 @@ for (const id of ["fx-9999-unknown", "BAD_ID", "short", "%2e%2e%2f%2e%2e", "fx-0
     await expect(page).toHaveTitle("Posting not found");
   });
 }
+
+for (const path of ["/nowhere", "/postings", "/postings/fx-0002-data-engineer/extra", "/api/nowhere-page"]) {
+  test(`path ${path} gives the page not found 404`, async ({ page }) => {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Page not found");
+    await expect(page).toHaveTitle("Page not found");
+    await expect(page.getByRole("link", { name: "Back to search" })).toHaveAttribute("href", "/");
+  });
+}
