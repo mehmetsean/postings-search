@@ -34,6 +34,12 @@ describe("remoteAddress", () => {
     expect(remoteAddress(from("203.0.113.7", ""))).toBe("unknown");
   });
 
+  it("uses unknown for a wrong secret of the same length", () => {
+    const wrong = "test-secret-2";
+    expect(wrong.length).toBe(secret.length);
+    expect(remoteAddress(from("203.0.113.7", wrong))).toBe("unknown");
+  });
+
   it("uses unknown when no secret is set on the server, even if the client sends an empty one", () => {
     delete process.env.REMOTE_SECRET;
     expect(remoteAddress(from("203.0.113.7", ""))).toBe("unknown");

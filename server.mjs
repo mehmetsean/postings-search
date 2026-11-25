@@ -6,7 +6,7 @@ const dev = process.env.NODE_ENV !== "production";
 const hostname = process.env.HOST ?? "127.0.0.1";
 const port = Number(process.env.PORT ?? 3000);
 
-process.env.REMOTE_SECRET ??= randomUUID();
+process.env.REMOTE_SECRET = randomUUID();
 
 const loopback = ["127.0.0.1", "::1", "localhost"];
 if (!loopback.includes(hostname)) {
