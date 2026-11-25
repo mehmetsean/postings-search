@@ -1,7 +1,7 @@
 import type { Posting } from "../posting";
 import type { SearchParams } from "../search/params";
 import { cutoffDate } from "../search/query";
-import { countWords, tokenize } from "./tokens";
+import { countWords, tokenize } from "./words";
 
 export type Count = { value: string; count: number };
 export type Facets = { remote: Count[]; seniority: Count[]; skills: Count[] };

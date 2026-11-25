@@ -1,5 +1,5 @@
 import type { Segment } from "../search/highlight";
-import { tokenRanges, type Token } from "./tokens";
+import { tokenRanges, type Token } from "./words";
 
 const windowSize = 120;
 const lead = 30;
