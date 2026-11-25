@@ -1,0 +1,18 @@
+const known: Record<string, string> = {
+  "auth/invalid-credential": "Email or password is wrong",
+  "auth/wrong-password": "Email or password is wrong",
+  "auth/user-not-found": "Email or password is wrong",
+  "auth/invalid-email": "Enter a valid email address",
+  "auth/missing-password": "Enter a password",
+  "auth/email-already-in-use": "An account with this email exists. Use Sign in.",
+  "auth/weak-password": "Use a password with at least 6 characters",
+  "auth/too-many-requests": "Too many tries, wait a moment",
+  "auth/network-request-failed": "The sign-in service cannot be reached",
+};
+
+export function authMessage(error: unknown): string {
+  const code = typeof error === "object" && error !== null && "code" in error ? String((error as { code: unknown }).code) : "";
+  return known[code] ?? "Something went wrong, try again";
+}
+
+export const saveFailed = "Could not save, try again";

@@ -1,0 +1,19 @@
+import { describe, expect, it } from "vitest";
+import { authMessage } from "./messages";
+
+describe("authMessage", () => {
+  it("names the common sign-in errors", () => {
+    expect(authMessage({ code: "auth/invalid-credential" })).toBe("Email or password is wrong");
+    expect(authMessage({ code: "auth/user-not-found" })).toBe("Email or password is wrong");
+    expect(authMessage({ code: "auth/email-already-in-use" })).toBe("An account with this email exists. Use Sign in.");
+    expect(authMessage({ code: "auth/weak-password" })).toBe("Use a password with at least 6 characters");
+    expect(authMessage({ code: "auth/invalid-email" })).toBe("Enter a valid email address");
+    expect(authMessage({ code: "auth/network-request-failed" })).toBe("The sign-in service cannot be reached");
+  });
+
+  it("gives one plain message for anything else", () => {
+    for (const error of [{ code: "auth/other" }, new Error("x"), "text", null, undefined, 5, { code: 7 }]) {
+      expect(authMessage(error)).toBe("Something went wrong, try again");
+    }
+  });
+});

@@ -116,6 +116,10 @@ describe("reading documents", () => {
     expect(readSavedSearch("s3", { name: "n", query: "q=a", savedAt: 1 })).toEqual({ id: "s3", name: "n", query: "q=a" });
   });
 
+  it("cleans the stored query the way the search page reads it", () => {
+    expect(readSavedSearch("s1", { name: "n", query: "remote=moon&page=4&q=%20DBT&evil=1" })).toEqual({ id: "s1", name: "n", query: "q=dbt" });
+  });
+
   it("returns null for a wrong shape or an id that is not a slot", () => {
     expect(readSavedSearch("s3", { name: "n" })).toBeNull();
     expect(readSavedSearch("s21", { name: "n", query: "" })).toBeNull();
