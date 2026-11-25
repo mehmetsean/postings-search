@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache } from "react";
+import { SaveButton } from "@/components/SaveButton";
 import { fetchPosting } from "@/lib/search/byid";
 import { sharedGetDoc } from "@/lib/search/services";
 import { isHttpUrl, remoteLabel, salaryText, seniorityLabel } from "@/lib/ui/format";
@@ -36,6 +37,7 @@ export default async function PostingPage({ params, searchParams }: Props) {
         <p className="lead">
           {posting.company}, {posting.location}
         </p>
+        <SaveButton id={posting.id} title={posting.title} company={posting.company} />
         <dl className="facts">
           <dt>Work</dt>
           <dd>{remoteLabel(posting.remote_policy)}</dd>

@@ -30,3 +30,7 @@ Two integration tests add one extra synthetic posting in memory (id mx-0001-mixe
 ## data/schema/posting.schema.json
 
 JSON Schema of one posting record. A test compares its keys, enums, nullable fields and limits with the zod schema.
+
+## Test users
+
+The browser tests create test users on the Firebase Auth emulator. Every email address is made up and ends in `example.test`, the password is a fixed test string in `e2e/helpers.ts`, and the names of saved searches are made up. The emulator keeps no data after it stops, and no user data is stored in this repository. Saved postings keep only the posting id, title and company from the synthetic fixture. License: all rights reserved, same as the rest of the repository.

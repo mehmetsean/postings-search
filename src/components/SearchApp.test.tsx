@@ -2,6 +2,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fakeAccount, withAccount } from "@/test/account";
 import { SearchApp } from "./SearchApp";
 
 const nav = vi.hoisted(() => {
@@ -369,9 +370,22 @@ describe("SearchApp failures and paging", () => {
     reply(1, { error: { code: "x", message: "m", field: "" } }, 500);
     await flush();
     expect(screen.getByRole("status").textContent).toBe("Search failed");
+    expect(screen.getByRole("button", { name: "Remote" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Senior" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "sql" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Remote (2)" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "sql (2)" })).toBeNull();
+  });
+
+  it("shows the counts again after Try again succeeds", async () => {
+    render(<SearchApp />);
+    reply(0, { error: { code: "x", message: "m", field: "" } }, 500);
+    await flush();
+    expect(screen.queryByRole("button", { name: "Remote (2)" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    reply(1, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
     expect(screen.getByRole("button", { name: "Remote (2)" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Senior (2)" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "sql (2)" }).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("shows the error after 10 seconds with no answer", async () => {
@@ -416,5 +430,38 @@ describe("SearchApp failures and paging", () => {
     expect(nav.get()).toBe("q=dbt&salaryMin=50000");
     await act(async () => vi.advanceTimersByTimeAsync(1000));
     expect(nav.replace).not.toHaveBeenCalled();
+  });
+});
+
+describe("SearchApp with an account", () => {
+  it("shows no save controls when accounts are off", async () => {
+    render(<SearchApp />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
+    expect(screen.queryByLabelText("Name for this search")).toBeNull();
+  });
+
+  it("shows a Save button on each result when signed in", async () => {
+    const account = fakeAccount();
+    render(withAccount(account, <SearchApp />));
+    reply(0, body([hit("fx-0001-a", "Data Analyst"), hit("fx-0002-b", "Data Engineer")]));
+    await flush();
+    expect(screen.getAllByRole("button", { name: /^Save (Data Analyst|Data Engineer)$/ })).toHaveLength(2);
+    fireEvent.click(screen.getByRole("button", { name: "Save Data Engineer" }));
+    await flush();
+    expect(account.savePosting).toHaveBeenCalledWith({ id: "fx-0002-b", title: "Data Engineer", company: "Example Co" });
+  });
+
+  it("saves the current address bar search under a name", async () => {
+    nav.set("/?q=dbt&remote=remote&page=2");
+    const account = fakeAccount();
+    render(withAccount(account, <SearchApp />));
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    fireEvent.change(screen.getByLabelText("Name for this search"), { target: { value: "Remote dbt" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save this search" }));
+    await flush();
+    expect(account.saveSearch).toHaveBeenCalledWith("Remote dbt", "q=dbt&remote=remote&page=2");
   });
 });

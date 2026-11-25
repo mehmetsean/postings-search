@@ -9,6 +9,7 @@ type Props = {
   state: UiState;
   facets: { remote: Facet[]; seniority: Facet[]; skills: Facet[] };
   change: (patch: Partial<UiState>) => void;
+  counts?: boolean;
 };
 
 const postedChoices = [7, 30, 90, 365];
@@ -64,7 +65,7 @@ function Salary({ state, change }: Pick<Props, "state" | "change">) {
   );
 }
 
-export function Filters({ state, facets, change }: Props) {
+export function Filters({ state, facets, change, counts = true }: Props) {
   const skills = withSelected(facets.skills, state.skills);
   const remote = withSelected(facets.remote, state.remote === undefined ? [] : [state.remote]);
   const seniority = withSelected(facets.seniority, state.seniority === undefined ? [] : [state.seniority]);
@@ -82,7 +83,7 @@ export function Filters({ state, facets, change }: Props) {
           <Chip
             key={f.value}
             label={remoteLabel(f.value)}
-            count={f.count}
+            count={counts ? f.count : undefined}
             on={state.remote === f.value}
             onClick={() => change({ remote: state.remote === f.value ? undefined : (f.value as UiState["remote"]) })}
           />
@@ -94,7 +95,7 @@ export function Filters({ state, facets, change }: Props) {
           <Chip
             key={f.value}
             label={seniorityLabel(f.value)}
-            count={f.count}
+            count={counts ? f.count : undefined}
             on={state.seniority === f.value}
             onClick={() =>
               change({ seniority: state.seniority === f.value ? undefined : (f.value as UiState["seniority"]) })
@@ -116,7 +117,7 @@ export function Filters({ state, facets, change }: Props) {
       <fieldset>
         <legend>Skills</legend>
         {skills.map((f) => (
-          <Chip key={f.value} label={f.value} count={f.count} on={state.skills.includes(f.value)} onClick={() => toggleSkill(f.value)} />
+          <Chip key={f.value} label={f.value} count={counts ? f.count : undefined} on={state.skills.includes(f.value)} onClick={() => toggleSkill(f.value)} />
         ))}
       </fieldset>
       <Salary key={`${state.salaryMin}-${state.salaryMax}`} state={state} change={change} />

@@ -23,6 +23,16 @@ jobs:
       ES_URL: http://127.0.0.1:19200
       REDIS_URL: redis://127.0.0.1:16379/1
       E2E_PORT: "13100"
+      RULES_AUTH_PORT: "19199"
+      RULES_FIRESTORE_PORT: "18180"
+      RULES_HUB_PORT: "14410"
+      RULES_LOGGING_PORT: "14510"
+      RULES_SOCKET_PORT: "19160"
+      E2E_AUTH_PORT: "19299"
+      E2E_FIRESTORE_PORT: "18280"
+      E2E_HUB_PORT: "14420"
+      E2E_LOGGING_PORT: "14520"
+      E2E_SOCKET_PORT: "19170"
     runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","tuzunko-local"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -46,11 +56,20 @@ jobs:
           echo "DOCKER_CONFIG=$RUNNER_TEMP/docker-config" >> "$GITHUB_ENV"
           echo "DOCKER_HOST=unix://$HOME/.colima/default/docker.sock" >> "$GITHUB_ENV"
           echo "/opt/homebrew/bin" >> "$GITHUB_PATH"
+          echo "/opt/homebrew/opt/openjdk@21/bin" >> "$GITHUB_PATH"
+      - if: ${{ !github.event.repository.private }}
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME_21_X64" >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+      - run: java -version
       - run: sh scripts/services.sh down
       - run: sh scripts/services.sh up
         timeout-minutes: 5
       - run: npm run test:integration
+      - run: npm run test:rules
+        timeout-minutes: 5
       - run: npm run e2e
+        timeout-minutes: 10
       - run: npm run dashes
       - if: ${{ always() }}
         run: sh scripts/services.sh down

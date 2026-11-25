@@ -22,6 +22,14 @@ function show(state: UiState) {
 }
 
 describe("Filters", () => {
+  it("shows no counts on any chip when counts is false", () => {
+    render(<Filters state={emptyState} facets={facets} change={vi.fn()} counts={false} />);
+    for (const name of ["Hybrid", "Senior", "dbt", "sql"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
+    expect(screen.queryByRole("button", { name: /\(\d+\)/ })).toBeNull();
+  });
+
   it("sets a remote value and unsets it again", () => {
     const change = show(emptyState);
     fireEvent.click(screen.getByRole("button", { name: "Hybrid (3)" }));

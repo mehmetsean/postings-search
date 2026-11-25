@@ -9,7 +9,7 @@ export const idPattern = /^[a-z0-9-]{8,64}$/;
 
 const hidden = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
 
-function isBlank(value: string): boolean {
+export function isBlank(value: string): boolean {
   return value.replace(hidden, "").trim() === "";
 }
 

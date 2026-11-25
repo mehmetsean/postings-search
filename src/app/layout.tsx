@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { AccountBar } from "@/components/AccountBar";
+import { AccountProvider } from "@/components/AccountProvider";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +15,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <a className="skip" href="#main">
           Skip to main content
         </a>
-        {children}
+        <AccountProvider>
+          <AccountBar />
+          {children}
+        </AccountProvider>
       </body>
     </html>
   );

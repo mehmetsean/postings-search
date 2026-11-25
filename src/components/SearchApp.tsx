@@ -8,6 +8,7 @@ import type { SearchData } from "@/lib/ui/response";
 import { apiQuery, emptyState, normalizeQ, pageSize, readState, stateToQuery, withChange, type UiState } from "@/lib/ui/state";
 import { Filters } from "./Filters";
 import { ResultItem } from "./ResultItem";
+import { SaveSearch } from "./SaveSearch";
 
 type Answer = { key: string; data: SearchData | null; error: { status: number; message: string } | null };
 
@@ -149,6 +150,8 @@ export function SearchApp() {
         </div>
       </form>
 
+      <SaveSearch search={from} />
+
       <div className="layout">
         <section className="filters" aria-label="Filters">
           <button
@@ -161,7 +164,7 @@ export function SearchApp() {
             {count === 0 ? "Filters" : `Filters (${count})`}
           </button>
           <div id="filters-panel" className={filtersOpen ? "filters-panel open" : "filters-panel"}>
-            <Filters state={state} facets={facets} change={change} />
+            <Filters state={state} facets={facets} change={change} counts={error === null} />
           </div>
         </section>
 
