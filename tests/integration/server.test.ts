@@ -1,7 +1,15 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Services } from "../../src/lib/search/services";
+import { windowSeconds } from "../../src/lib/search/ratelimit";
 import { enabled, esUrl, loadFixtureInto, openServices, redisUrl } from "./setup";
+
+// window start
+async function waitForFreshWindow(): Promise<void> {
+  const intoWindow = Math.floor(Date.now() / 1000) % windowSeconds;
+  if (intoWindow < windowSeconds - 20) return;
+  await new Promise((resolve) => setTimeout(resolve, (windowSeconds - intoWindow + 1) * 1000));
+}
 
 const port = Number(process.env.TEST_PORT ?? 3201);
 const base = `http://127.0.0.1:${port}/api/search`;
@@ -94,6 +102,7 @@ describe.skipIf(!enabled)("the real server", () => {
 
   it("limits by socket address, not by headers a client can set", async () => {
     await services.redis.flushdb();
+    await waitForFreshWindow();
     const statuses: number[] = [];
     for (let i = 0; i < 61; i += 1) {
       const headers = { "x-forwarded-for": `203.0.113.${i}`, "x-remote-address": `198.51.100.${i}`, "x-remote-secret": "guess", "x-real-ip": `192.0.2.${i}` };
