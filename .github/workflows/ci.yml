@@ -32,8 +32,17 @@ jobs:
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run test
+      - if: ${{ !github.event.repository.private }}
+        run: sh scripts/services.sh up
+      - if: ${{ !github.event.repository.private }}
+        run: npm run test:integration
+        env:
+          ES_URL: http://127.0.0.1:9200
+          REDIS_URL: redis://127.0.0.1:6379/1
       - run: npm run e2e
       - run: npm run dashes
+      - if: ${{ always() && !github.event.repository.private }}
+        run: sh scripts/services.sh down
 
   ci:
     name: ci
