@@ -1,5 +1,5 @@
 import { collection, deleteDoc, doc, onSnapshot, orderBy, query, runTransaction, serverTimestamp, setDoc, type Firestore } from "firebase/firestore";
-import { postingsPath, readSavedPosting, readSavedSearch, searchesPath, slotIds, type SavedPosting, type SavedSearch } from "./model";
+import { entitlementPath, postingsPath, readEntitlement, readSavedPosting, readSavedSearch, searchesPath, slotIds, type SavedPosting, type SavedSearch } from "./model";
 
 export function watchPostings(db: Firestore, uid: string, onChange: (list: SavedPosting[]) => void, onError: () => void): () => void {
   const q = query(collection(db, postingsPath(uid)), orderBy("savedAt", "desc"));
@@ -23,6 +23,10 @@ export function watchSearches(db: Firestore, uid: string, onChange: (list: Saved
     },
     onError,
   );
+}
+
+export function watchEntitlement(db: Firestore, uid: string, onChange: (active: boolean) => void, onError: () => void): () => void {
+  return onSnapshot(doc(db, entitlementPath(uid)), (snap) => onChange(readEntitlement(snap.data())), onError);
 }
 
 export async function putPosting(db: Firestore, uid: string, item: SavedPosting): Promise<void> {

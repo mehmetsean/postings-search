@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { readState, stateToQuery } from "../ui/state";
-import { canonicalQuery, freeSlot, freeSlots, limits, readSavedPosting, readSavedSearch, slotIds, toSavedPosting, toSavedSearch } from "./model";
+import { canonicalQuery, freeSlot, freeSlots, limits, readEntitlement, readSavedPosting, readSavedSearch, slotIds, toSavedPosting, toSavedSearch } from "./model";
 
 describe("toSavedPosting", () => {
   const good = { id: "fx-0009-bi-dev", title: " BI Developer ", company: "Northwind" };
@@ -159,6 +159,15 @@ describe("reading documents", () => {
     expect(readSavedSearch("s1", { name: "n", query: "" })).not.toBeNull();
     for (const name of ["", "   ", "\u00A0\u3000", "\u200B", "a\u0000b", "x".repeat(61)]) {
       expect(readSavedSearch("s1", { name, query: "" })).toBeNull();
+    }
+  });
+});
+
+describe("readEntitlement", () => {
+  it("is true only for active true", () => {
+    expect(readEntitlement({ active: true, updatedAt: 1 })).toBe(true);
+    for (const value of [{ active: false }, { active: "true" }, { active: 1 }, {}, null, undefined, "active", 7, []]) {
+      expect(readEntitlement(value)).toBe(false);
     }
   });
 });

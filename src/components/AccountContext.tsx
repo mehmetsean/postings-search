@@ -12,6 +12,8 @@ export type Account = {
   searches: SavedSearch[];
   problem: string;
   loaded: boolean;
+  alerts: boolean | null;
+  getToken: () => Promise<string | null>;
   signIn: (email: string, password: string) => Reply;
   signUp: (email: string, password: string) => Reply;
   guest: () => Reply;
@@ -31,6 +33,8 @@ export const offAccount: Account = {
   searches: [],
   problem: "",
   loaded: false,
+  alerts: null,
+  getToken: async () => null,
   signIn: nothing,
   signUp: nothing,
   guest: nothing,

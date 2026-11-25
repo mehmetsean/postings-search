@@ -42,11 +42,11 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe("the entitlement flag", () => {
-  it("is named only by the data model, the writer, the store and provider, and the billing code", () => {
+  it("is named only by the data model, the writer, the store, the provider and the billing code", () => {
     const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
     const files = sourceFiles(root);
     expect(files.length).toBeGreaterThan(20);
-    const expected = ["lib/accounts/entitlement.ts", "lib/accounts/model.ts", "lib/billing/events.ts", "lib/billing/record.ts"];
+    const expected = ["components/AccountProvider.tsx", "lib/accounts/entitlement.ts", "lib/accounts/model.ts", "lib/accounts/store.ts", "lib/billing/events.ts", "lib/billing/record.ts"];
     const named = files.filter((file) => /entitlement/i.test(readFileSync(file, "utf8"))).map((file) => path.relative(root, file));
     expect(named.sort()).toEqual(expected);
   });
