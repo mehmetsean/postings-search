@@ -1,0 +1,48 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    function text(value, min, max) {
+      return value is string && value.size() >= min && value.size() <= max;
+    }
+
+    function validPosting(postingId) {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['postingId', 'title', 'company', 'savedAt'])
+        && data.keys().hasAll(['postingId', 'title', 'company', 'savedAt'])
+        && postingId.matches('^[a-z0-9-]{8,64}$')
+        && data.postingId == postingId
+        && text(data.title, 1, 200)
+        && text(data.company, 1, 120)
+        && data.savedAt == request.time;
+    }
+
+    function validSearch() {
+      let data = request.resource.data;
+      return data.keys().hasOnly(['name', 'query', 'savedAt'])
+        && data.keys().hasAll(['name', 'query', 'savedAt'])
+        && text(data.name, 1, 60)
+        && text(data.query, 0, 8000)
+        && data.savedAt == request.time;
+    }
+
+    match /users/{uid}/savedPostings/{postingId} {
+      allow read, delete: if owner(uid);
+      allow create, update: if owner(uid) && validPosting(postingId);
+    }
+
+    match /users/{uid}/savedSearches/{slot} {
+      allow read, delete: if owner(uid) && slot.matches('^s([1-9]|1[0-9]|20)$');
+      allow create, update: if owner(uid) && slot.matches('^s([1-9]|1[0-9]|20)$') && validSearch();
+    }
+
+    match /users/{uid}/entitlements/alerts {
+      allow read: if owner(uid);
+    }
+  }
+}
