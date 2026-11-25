@@ -1,0 +1,19 @@
+postings-search match eval
+date: 2026-11-24
+command: npm run match-eval
+postings: 2500 synthetic postings, data/demo/postings.json
+resumes: 500 synthetic resumes, seed 7, each built from one posting
+
+method           hit@1   hit@5  hit@10
+matcher          0.042   0.151   0.239
+share only       0.019   0.081   0.144
+overlap only     0.013   0.062   0.116
+random order     0.000   0.002   0.004
+
+ties: the source posting shares its matcher score with at least one other posting for 473 of 500 resumes
+
+hit@k is the expected share of resumes whose source posting is in the top k. Postings with equal scores share the places at the cut: if t postings tie and m places are left, each gets credit m / t (at most 1).
+share only uses the matcher's skill share and nothing else. overlap only uses the count of shared skills. random order is the exact chance k / postings.
+Each resume is built from one posting: about three quarters of its skills, one to three noise skills, and years and level in some.
+When a resume has years or a level word, they are copied from its posting (years within one year), so those two signals are easy here and favor the matcher over the skills-only rows.
+The labels are synthetic. The rates say nothing about real resumes, and this is not a hiring decision tool.

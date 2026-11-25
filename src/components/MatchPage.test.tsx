@@ -8,7 +8,10 @@ import { MatchPage } from "./MatchPage";
 
 const postings = parsePostings(JSON.parse(readFileSync("data/fixture/postings.json", "utf8")));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 function setup(load: () => Promise<Posting[]> = async () => postings) {
   const spy = vi.fn(load);
@@ -21,6 +24,27 @@ function type(text: string) {
 }
 
 describe("MatchPage", () => {
+  it("loads the demo file by itself when no loader is given", async () => {
+    const seen: string[] = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      seen.push(url);
+      return new Response(JSON.stringify(postings));
+    });
+    render(<MatchPage />);
+    type("sql");
+    fireEvent.click(screen.getByRole("button", { name: "Match" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toMatch(/match/));
+    expect(seen).toEqual(["/demo/postings.json"]);
+  });
+
+  it("turns off autocomplete and spell check and caps the box one above the limit", () => {
+    setup();
+    const box = screen.getByLabelText("Resume text");
+    expect(box.getAttribute("autocomplete")).toBe("off");
+    expect(box.getAttribute("spellcheck")).toBe("false");
+    expect(box.getAttribute("maxlength")).toBe("20001");
+  });
+
   it("shows ranked matches with their reasons as text", async () => {
     setup();
     type("Senior analyst with 8 years of experience. SQL, dbt, Python.");

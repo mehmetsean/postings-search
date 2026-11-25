@@ -1,16 +1,19 @@
 import { makeRandom, skillVocabulary, type Random } from "../generate/generate";
 import type { Posting } from "../posting";
 import { parseResume } from "./resume";
-import { baselineRank, rankMatches } from "./score";
+import { overlapScores, rankMatches, shareScores, type Scored } from "./score";
 
 export const ks = [1, 5, 10] as const;
 export type K = (typeof ks)[number];
 export type Hits = Record<K, number>;
+export const numberWords = ["zero", "one", "two", "three", "four"];
+export const keepChance = 0.75;
+export const noiseMin = 1;
+export const noiseMax = 3;
 export type LabeledResume = { text: string; target: string };
-export type EvalResult = { resumes: number; postings: number; matcher: Hits; baseline: Hits };
+export type EvalResult = { resumes: number; postings: number; matcher: Hits; shareOnly: Hits; overlap: Hits; tied: number };
 
 const maxResumes = 100000;
-const keepChance = 0.75;
 const yearsChance = 0.7;
 const levelChance = 0.5;
 
@@ -30,7 +33,7 @@ function keepSome(random: Random, skills: string[]): string[] {
 
 function noiseSkills(random: Random, own: string[]): string[] {
   const others = skillVocabulary.filter((skill) => !own.includes(skill));
-  return shuffle(random, others).slice(0, 1 + random.int(3));
+  return shuffle(random, others).slice(0, noiseMin + random.int(noiseMax - noiseMin + 1));
 }
 
 function styled(random: Random, skill: string): string {
@@ -66,22 +69,32 @@ function emptyHits(): Hits {
   return { 1: 0, 5: 0, 10: 0 };
 }
 
-function count(ids: string[], target: string, hits: Hits): void {
-  const at = ids.indexOf(target);
-  for (const k of ks) if (at >= 0 && at < k) hits[k] += 1;
+export function expectedHit(scored: Scored[], target: string, k: number): number {
+  const mine = scored.find((item) => item.id === target);
+  if (mine === undefined) return 0;
+  const above = scored.filter((item) => item.score > mine.score).length;
+  const tied = scored.filter((item) => item.score === mine.score).length;
+  if (above >= k) return 0;
+  return Math.min(tied, k - above) / tied;
+}
+
+function add(hits: Hits, scored: Scored[], target: string): void {
+  for (const k of ks) hits[k] += expectedHit(scored, target, k);
 }
 
 export function evaluate(postings: Posting[], resumes: LabeledResume[]): EvalResult {
   if (resumes.length === 0) throw new Error("resumes must not be empty");
-  const matcher = emptyHits();
-  const baseline = emptyHits();
-  const top = Math.max(...ks);
+  const result: EvalResult = { resumes: resumes.length, postings: postings.length, matcher: emptyHits(), shareOnly: emptyHits(), overlap: emptyHits(), tied: 0 };
   for (const resume of resumes) {
     const profile = parseResume(resume.text);
-    count(rankMatches(profile, postings, top).map((m) => m.posting.id), resume.target, matcher);
-    count(baselineRank(profile, postings, top), resume.target, baseline);
+    const matcher = rankMatches(profile, postings, postings.length).map((m) => ({ id: m.posting.id, score: m.score }));
+    add(result.matcher, matcher, resume.target);
+    add(result.shareOnly, shareScores(profile, postings), resume.target);
+    add(result.overlap, overlapScores(profile, postings), resume.target);
+    const mine = matcher.find((item) => item.id === resume.target);
+    if (mine !== undefined && matcher.filter((item) => item.score === mine.score).length > 1) result.tied += 1;
   }
-  return { resumes: resumes.length, postings: postings.length, matcher, baseline };
+  return result;
 }
 
 function row(name: string, rates: (k: K) => number): string {
@@ -98,13 +111,16 @@ export function formatReport(result: EvalResult, meta: { date: string; seed: num
     "",
     `${"method".padEnd(14)}${ks.map((k) => `hit@${k}`.padStart(8)).join("")}`,
     row("matcher", (k) => result.matcher[k] / result.resumes),
-    row("overlap only", (k) => result.baseline[k] / result.resumes),
+    row("share only", (k) => result.shareOnly[k] / result.resumes),
+    row("overlap only", (k) => result.overlap[k] / result.resumes),
     row("random order", (k) => k / result.postings),
     "",
-    "hit@k is the share of resumes whose source posting is in the top k.",
-    "overlap only ranks by the count of shared skills, ties by id. random order is the exact chance k / postings.",
-    "Each resume is built from one posting: about three quarters of its skills, one to three noise skills, and years and level in some.",
-    "Many postings list the same skills, so the source posting is often tied with others, which keeps hit@1 low.",
+    `ties: the source posting shares its matcher score with at least one other posting for ${result.tied} of ${result.resumes} resumes`,
+    "",
+    "hit@k is the expected share of resumes whose source posting is in the top k. Postings with equal scores share the places at the cut: if t postings tie and m places are left, each gets credit m / t (at most 1).",
+    "share only uses the matcher's skill share and nothing else. overlap only uses the count of shared skills. random order is the exact chance k / postings.",
+    `Each resume is built from one posting: about ${numberWords[Math.round(keepChance * 4)]} quarters of its skills, ${numberWords[noiseMin]} to ${numberWords[noiseMax]} noise skills, and years and level in some.`,
+    "When a resume has years or a level word, they are copied from its posting (years within one year), so those two signals are easy here and favor the matcher over the skills-only rows.",
     "The labels are synthetic. The rates say nothing about real resumes, and this is not a hiring decision tool.",
     "",
   ];

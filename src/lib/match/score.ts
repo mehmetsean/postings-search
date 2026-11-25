@@ -75,11 +75,20 @@ export function rankMatches(profile: Profile, postings: Posting[], limit: number
   return all.slice(0, Math.max(0, limit));
 }
 
-export function baselineRank(profile: Profile, postings: Posting[], limit: number): string[] {
+export type Scored = { id: string; score: number };
+
+function sharedCount(known: Set<string>, posting: Posting): number {
+  return posting.skills.filter((skill) => known.has(skill.trim().toLowerCase())).length;
+}
+
+export function overlapScores(profile: Profile, postings: Posting[]): Scored[] {
   const known = new Set(profile.skills);
-  const counted = postings
-    .map((posting) => ({ id: posting.id, count: posting.skills.filter((skill) => known.has(skill.trim().toLowerCase())).length }))
-    .filter((item) => item.count > 0);
-  counted.sort((a, b) => b.count - a.count || byIdOrder(a.id, b.id));
-  return counted.slice(0, Math.max(0, limit)).map((item) => item.id);
+  const all = postings.map((posting) => ({ id: posting.id, score: sharedCount(known, posting) }));
+  return all.filter((item) => item.score > 0);
+}
+
+export function shareScores(profile: Profile, postings: Posting[]): Scored[] {
+  const known = new Set(profile.skills);
+  const all = postings.map((posting) => ({ id: posting.id, score: sharedCount(known, posting) / Math.max(1, posting.skills.length) }));
+  return all.filter((item) => item.score > 0);
 }

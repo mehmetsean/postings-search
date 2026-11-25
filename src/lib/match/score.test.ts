@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { skillVocabulary } from "../generate/generate";
 import { seniorities, type Posting } from "../posting";
 import type { Profile } from "./resume";
-import { baselineRank, rankMatches, scorePosting, seniorityFit, weights, yearsFit } from "./score";
+import { overlapScores, rankMatches, shareScores, scorePosting, seniorityFit, weights, yearsFit } from "./score";
 
 function posting(over: Partial<Posting> = {}): Posting {
   return {
@@ -170,15 +170,22 @@ describe("rankMatches", () => {
     expect(ids).toEqual(["post-0002", "post-0003", "post-0001"]);
   });
 
+  it("keeps two postings that have the same id and the same score", () => {
+    const list = [posting({ id: "post-0001" }), posting({ id: "post-0001" })];
+    expect(rankMatches(profile, list, 10)).toHaveLength(2);
+  });
+
   it("cuts the list at the limit", () => {
     const list = Array.from({ length: 5 }, (_, i) => posting({ id: `post-000${i}` }));
     expect(rankMatches(profile, list, 3)).toHaveLength(3);
     expect(rankMatches(profile, list, 0)).toEqual([]);
+    expect(rankMatches(profile, list, -2)).toEqual([]);
   });
 
   it("returns nothing for no postings or a profile with no skills", () => {
     expect(rankMatches(profile, [], 10)).toEqual([]);
     expect(rankMatches({ skills: [], years: 3, seniority: null }, [posting()], 10)).toEqual([]);
+    expect(rankMatches(profile, [posting({ skills: [] })], 10)).toEqual([]);
   });
 
   it("gives the same order for any input order, with no ties left", () => {
@@ -203,15 +210,26 @@ describe("rankMatches", () => {
   });
 });
 
-describe("baselineRank", () => {
-  it("orders by the count of shared skills, then by id", () => {
-    const list = [
-      posting({ id: "post-0002", skills: ["sql"] }),
-      posting({ id: "post-0001", skills: ["sql"] }),
-      posting({ id: "post-0003", skills: ["sql", "dbt"] }),
-      posting({ id: "post-0004", skills: ["kafka"] }),
-    ];
-    const ids = baselineRank({ skills: ["sql", "dbt"], years: null, seniority: null }, list, 10);
-    expect(ids).toEqual(["post-0003", "post-0001", "post-0002"]);
+describe("overlapScores and shareScores", () => {
+  const list = [
+    posting({ id: "post-0001", skills: ["sql"] }),
+    posting({ id: "post-0002", skills: ["sql", "dbt", "python", "excel"] }),
+    posting({ id: "post-0003", skills: ["kafka"] }),
+    posting({ id: "post-0004", skills: [] }),
+  ];
+  const profile: Profile = { skills: ["sql", "dbt"], years: null, seniority: null };
+
+  it("counts shared skills and leaves out postings with none", () => {
+    expect(overlapScores(profile, list)).toEqual([
+      { id: "post-0001", score: 1 },
+      { id: "post-0002", score: 2 },
+    ]);
+  });
+
+  it("divides the shared skills by the posting's skills", () => {
+    expect(shareScores(profile, list)).toEqual([
+      { id: "post-0001", score: 1 },
+      { id: "post-0002", score: 0.5 },
+    ]);
   });
 });

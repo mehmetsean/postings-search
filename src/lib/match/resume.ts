@@ -14,7 +14,7 @@ function escape(words: string): string {
   return words.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
 }
 
-function wordPattern(alternatives: string[]): RegExp {
+export function wordPattern(alternatives: string[]): RegExp {
   return new RegExp(`${before}(?:${alternatives.map(escape).join("|")})${after}`, "iu");
 }
 
@@ -60,5 +60,7 @@ export function checkLength(text: string): string | null {
 }
 
 export function parseResume(text: string): Profile {
+  const tooLong = checkLength(text);
+  if (tooLong !== null) throw new Error(tooLong);
   return { skills: findSkills(text), years: findYears(text), seniority: findSeniority(text) };
 }

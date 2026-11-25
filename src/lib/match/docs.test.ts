@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { skillVocabulary } from "../generate/generate";
 import { parsePostings } from "../posting";
 import { evalCount, evalSeed } from "./config";
-import { evaluate, formatReport, makeResumes } from "./eval";
+import { evaluate, formatReport, keepChance, makeResumes, noiseMax, noiseMin, numberWords } from "./eval";
 import { matchLimit } from "../../components/MatchPage";
 import { maxResumeChars } from "./resume";
 import { weights } from "./score";
@@ -16,15 +16,15 @@ const readme = read("README.md");
 const spec = read("docs", "spec.md");
 const adr = read("docs", "adr", "0007-resume-matching.md");
 
-const file = /docs\/eval\/\d{4}-\d{2}-\d{2}\.txt/.exec(readme)?.[0] ?? "";
-const saved = file === "" ? "" : read(file);
+const file = "docs/eval/match.txt";
+const saved = read(file);
 
 type Row = string[];
 
 function savedRows(text: string): Row[] {
   const rows: Row[] = [];
   for (const line of text.split("\n")) {
-    const m = /^(matcher|overlap only|random order)\s+(\d\.\d{3})\s+(\d\.\d{3})\s+(\d\.\d{3})$/.exec(line);
+    const m = /^(matcher|share only|overlap only|random order)\s+(\d\.\d{3})\s+(\d\.\d{3})\s+(\d\.\d{3})$/.exec(line);
     if (m !== null) rows.push([m[1] as string, m[2] as string, m[3] as string, m[4] as string]);
   }
   return rows;
@@ -42,28 +42,40 @@ function readmeRows(): Row[] {
 
 describe("README numbers for the match eval", () => {
   it("names a saved file that exists with a date and a command", () => {
-    expect(file).not.toBe("");
+    expect(readme).toContain(`\`${file}\``);
     expect(existsSync(path.join(root, file))).toBe(true);
     expect(saved).toContain("command: npm run match-eval");
     expect(saved).toMatch(/^date: \d{4}-\d{2}-\d{2}$/m);
-    expect(file).toContain(/^date: (\S+)$/m.exec(saved)?.[1] ?? "no date");
     expect(readdirSync(path.join(root, "docs", "eval"))).toEqual([path.basename(file)]);
   });
 
   it("quotes every table row exactly as the saved file prints it", () => {
     const quoted = readmeRows();
     const printed = savedRows(saved);
-    expect(quoted).toHaveLength(3);
+    expect(quoted).toHaveLength(4);
     expect(printed).toEqual(quoted);
   });
 
-  it("says the matcher is above the overlap count at every k, from the saved numbers", () => {
-    const [matcher, overlap, random] = savedRows(saved);
-    expect(readme).toContain("The matcher is above the overlap count at every k, and both are above random order.");
+  it("says the matcher is above both skills-only rows and all are above random order, from the saved numbers", () => {
+    const [matcher, share, overlap, random] = savedRows(saved);
+    expect(readme).toContain("The matcher is above both skills-only rows at every k, and all three are above random order.");
     for (const i of [1, 2, 3]) {
+      expect(Number(matcher?.[i])).toBeGreaterThan(Number(share?.[i]));
       expect(Number(matcher?.[i])).toBeGreaterThan(Number(overlap?.[i]));
-      expect(Number(overlap?.[i])).toBeGreaterThan(Number(random?.[i]));
+      expect(Number(share?.[i]) > Number(random?.[i]) && Number(overlap?.[i]) > Number(random?.[i])).toBe(true);
     }
+  });
+
+  it("quotes the tie count the saved file prints", () => {
+    const m = /for (\d+) of (\d+) resumes/.exec(saved);
+    expect(m).not.toBeNull();
+    expect(readme).toContain(`For ${m?.[1]} of ${m?.[2]} resumes the source posting has the same matcher score`);
+  });
+
+  it("ties the prose about the resume maker to its constants", () => {
+    expect(keepChance * 4).toBe(3);
+    expect(readme).toContain(`keeps about ${numberWords[keepChance * 4]} quarters of each posting's skills, adds ${numberWords[noiseMin]} to ${numberWords[noiseMax]} noise skills`);
+    expect(saved).toContain(`about ${numberWords[keepChance * 4]} quarters of its skills, ${numberWords[noiseMin]} to ${numberWords[noiseMax]} noise skills`);
   });
 
   it("is what the code prints for the same seed", () => {
@@ -107,6 +119,8 @@ describe("docs for resume matching", () => {
     }
     expect(found).toBeGreaterThan(10);
     expect(spec).toMatch(/Status: steps 1 to 7 of 7 are built/);
+    expect(spec).toContain("Steps 1 to 7 are built.");
+    for (const text of docs) expect(text).not.toMatch(/steps? 1 to 6\b|\b6 of 7/i);
     expect(readme).toContain("Status: steps 1 to 7 of 7.");
   });
 

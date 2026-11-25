@@ -1,7 +1,7 @@
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { skillVocabulary } from "../generate/generate";
-import { checkLength, findSeniority, findSkills, findYears, maxResumeChars, parseResume } from "./resume";
+import { checkLength, findSeniority, findSkills, findYears, maxResumeChars, parseResume, wordPattern } from "./resume";
 
 describe("findSkills", () => {
   it("matches ignoring case and returns sorted skills", () => {
@@ -63,6 +63,37 @@ describe("findSkills", () => {
   });
 });
 
+describe("wordPattern", () => {
+  it("matches a name with symbols as a whole word", () => {
+    const cpp = wordPattern(["c++"]);
+    expect(cpp.test("I write C++.")).toBe(true);
+    expect(cpp.test("c++, rust")).toBe(true);
+    expect(cpp.test("abc++")).toBe(false);
+    expect(cpp.test("c+++")).toBe(true);
+    const node = wordPattern(["node.js"]);
+    expect(node.test("Node.JS and sql")).toBe(true);
+    expect(node.test("nodexjs")).toBe(false);
+    expect(node.test("mynode.js")).toBe(false);
+  });
+});
+
+describe("known limits of the skill match", () => {
+  it("does not match a hyphen or a joined form", () => {
+    expect(findSkills("power-bi")).toEqual([]);
+    expect(findSkills("powerbi")).toEqual([]);
+    expect(findSkills("data-modeling")).toEqual([]);
+  });
+
+  it("matches sql inside T-SQL, because the hyphen ends the word", () => {
+    expect(findSkills("T-SQL")).toEqual(["sql"]);
+  });
+
+  it("matches skill words used as plain words in prose", () => {
+    expect(findSkills("I lean on my team and send reporting to the manager")).toEqual(["lean", "reporting"]);
+    expect(findSkills("the ci server")).toEqual(["ci"]);
+  });
+});
+
 describe("findYears", () => {
   it.each([
     ["5 years of experience", 5],
@@ -78,6 +109,13 @@ describe("findYears", () => {
     ["", null],
   ])("reads %j as %j", (text, want) => {
     expect(findYears(text)).toBe(want);
+  });
+
+  it("reads a range as its last number, a spelled out number as nothing, and takes the largest mention", () => {
+    expect(findYears("5-7 years")).toBe(7);
+    expect(findYears("five years")).toBeNull();
+    expect(findYears("I started 10 years ago and have 3 years in finance")).toBe(10);
+    expect(findYears("3.9 years")).toBe(3);
   });
 
   it("ignores a number above 40 and a year written as 1999", () => {
@@ -121,6 +159,14 @@ describe("findSeniority", () => {
     expect(findSeniority(text)).toBe(want);
   });
 
+  it("reads lead and staff as levels even when they are verbs or nouns, and the highest word wins", () => {
+    expect(findSeniority("I lead a small team")).toBe("lead");
+    expect(findSeniority("I managed staff schedules")).toBe("staff");
+    expect(findSeniority("junior analyst who will lead no one")).toBe("lead");
+    expect(findSeniority("lead generation, junior analyst")).toBe("lead");
+    expect(findSeniority("led a team")).toBeNull();
+  });
+
   it("takes the highest level when several appear", () => {
     expect(findSeniority("intern in 2019, junior in 2020, senior since 2023")).toBe("senior");
   });
@@ -144,6 +190,13 @@ describe("parseResume", () => {
     const text = `sql ${"x".repeat(maxResumeChars - 4)}`;
     expect(text.length).toBe(maxResumeChars);
     expect(parseResume(text).skills).toEqual(["sql"]);
+  });
+});
+
+describe("parseResume length", () => {
+  it("throws the same message as checkLength when the text is over the limit", () => {
+    const text = "sql ".padEnd(maxResumeChars + 1, "x");
+    expect(() => parseResume(text)).toThrow("The resume text is too long: 20,000 characters at most, and this one has 20,001.");
   });
 });
 

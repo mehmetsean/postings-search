@@ -88,7 +88,16 @@ export function MatchPage({ load = () => loadDemoPostings() }: Props) {
         <p id="resume-help" className="note">
           Paste plain text, up to {maxResumeChars.toLocaleString("en-US")} characters. It stays in this browser.
         </p>
-        <textarea id="resume" rows={10} value={text} aria-describedby="resume-help" onChange={(event) => setText(event.target.value)} />
+        <textarea
+          id="resume"
+          rows={10}
+          value={text}
+          maxLength={maxResumeChars + 1}
+          autoComplete="off"
+          spellCheck={false}
+          aria-describedby="resume-help"
+          onChange={(event) => setText(event.target.value)}
+        />
         <div className="button-row">
           <button type="submit" disabled={state.kind === "busy"}>
             Match

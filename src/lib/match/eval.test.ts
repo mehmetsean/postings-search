@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { generatePostings, skillVocabulary } from "../generate/generate";
 import type { Posting } from "../posting";
-import { evaluate, formatReport, makeResumes, ks } from "./eval";
+import { evaluate, expectedHit, formatReport, keepChance, makeResumes, ks, noiseMax, noiseMin } from "./eval";
 import { parseResume } from "./resume";
 
 const postings = generatePostings(300, 5);
@@ -37,14 +37,51 @@ describe("makeResumes", () => {
     expect(withDrop).toBeGreaterThan(20);
   });
 
+  it("copes with a posting that has no years and keeps the constants the README quotes", () => {
+    const none = postings.map((p) => ({ ...p, years_experience: null }));
+    const resumes = makeResumes(none, 100, 6);
+    expect(resumes.some((r) => /\d+ years of experience/.test(r.text))).toBe(true);
+    expect(keepChance).toBe(0.75);
+    expect([noiseMin, noiseMax]).toEqual([1, 3]);
+  });
+
+  it("keeps the only skill of a posting even when the keep chance fails", () => {
+    const one = [{ ...(postings[0] as Posting), skills: ["sql"] }];
+    const resumes = makeResumes(one, 200, 11);
+    expect(resumes.every((r) => parseResume(r.text).skills.includes("sql"))).toBe(true);
+  });
+
   it("rejects bad counts", () => {
     expect(() => makeResumes(postings, 0, 1)).toThrow("count must be a whole number from 1 to 100000");
     expect(() => makeResumes([], 5, 1)).toThrow("postings must not be empty");
   });
 });
 
+describe("expectedHit", () => {
+  const scored = [
+    { id: "a", score: 3 },
+    { id: "b", score: 2 },
+    { id: "c", score: 2 },
+    { id: "d", score: 2 },
+    { id: "e", score: 1 },
+  ];
+
+  it.each([
+    ["a", 1, 1],
+    ["b", 1, 0],
+    ["b", 2, 1 / 3],
+    ["c", 3, 2 / 3],
+    ["d", 4, 1],
+    ["e", 4, 0],
+    ["e", 5, 1],
+    ["zzz", 5, 0],
+  ])("gives %j at %j the credit %j", (id, k, want) => {
+    expect(expectedHit(scored, id, k)).toBeCloseTo(want, 10);
+  });
+});
+
 describe("evaluate", () => {
-  it("counts a hit by hand on three tiny postings", () => {
+  it("counts expected hits by hand on three tiny postings, with a tie", () => {
     const base = postings[0] as Posting;
     const list: Posting[] = [
       { ...base, id: "aaaa-0001", skills: ["sql"], years_experience: 1, seniority: "junior" },
@@ -57,13 +94,15 @@ describe("evaluate", () => {
     ];
     const result = evaluate(list, resumes);
     expect(result.resumes).toBe(2);
-    expect(result.matcher).toEqual({ 1: 0, 5: 1, 10: 1 });
-    expect(result.baseline).toEqual({ 1: 1, 5: 1, 10: 1 });
+    expect(result.matcher).toEqual({ 1: 0.5, 5: 1, 10: 1 });
+    expect(result.shareOnly).toEqual({ 1: 0.5, 5: 1, 10: 1 });
+    expect(result.overlap).toEqual({ 1: 1, 5: 1, 10: 1 });
+    expect(result.tied).toBe(1);
   });
 
   it("returns counts that grow with k and stay within the number of resumes", () => {
     const result = evaluate(postings, makeResumes(postings, 100, 9));
-    for (const row of [result.matcher, result.baseline]) {
+    for (const row of [result.matcher, result.shareOnly, result.overlap]) {
       expect(row[1]).toBeLessThanOrEqual(row[5]);
       expect(row[5]).toBeLessThanOrEqual(row[10]);
       expect(row[10]).toBeLessThanOrEqual(100);
@@ -78,10 +117,12 @@ describe("evaluate", () => {
 
 describe("formatReport", () => {
   it("prints the rates with three decimals and the random order row k / n", () => {
-    const text = formatReport({ resumes: 4, postings: 100, matcher: { 1: 1, 5: 2, 10: 3 }, baseline: { 1: 0, 5: 1, 10: 4 } }, { date: "2026-01-02", seed: 7 });
+    const text = formatReport({ resumes: 4, postings: 100, matcher: { 1: 1, 5: 2, 10: 3 }, shareOnly: { 1: 2, 5: 2, 10: 2 }, overlap: { 1: 0, 5: 1, 10: 4 }, tied: 3 }, { date: "2026-01-02", seed: 7 });
     expect(text).toContain("date: 2026-01-02");
     expect(text).toContain("command: npm run match-eval");
     expect(text).toMatch(/^matcher\s+0\.250\s+0\.500\s+0\.750$/m);
+    expect(text).toMatch(/^share only\s+0\.500\s+0\.500\s+0\.500$/m);
+    expect(text).toContain("for 3 of 4 resumes");
     expect(text).toMatch(/^overlap only\s+0\.000\s+0\.250\s+1\.000$/m);
     expect(text).toMatch(/^random order\s+0\.010\s+0\.050\s+0\.100$/m);
     expect(ks).toEqual([1, 5, 10]);

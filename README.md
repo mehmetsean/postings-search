@@ -64,17 +64,18 @@ How it reads and scores (the rules are in `docs/spec.md` and the choices in `doc
 - Years are the largest whole number followed by `year` or `years`, and the level is the highest level word found.
 - The score is 0.6 for the share of the posting's skills that the resume has, 0.25 for the years fit and 0.15 for the level fit, with 0.5 when a number or a level is missing.
 
-`npm run match-eval` measures how often the posting a resume was built from comes back in the top 1, 5 and 10. It makes 500 synthetic resumes with seed 7 from the 2500 demo postings, keeps about three quarters of each posting's skills, adds one to three noise skills, and compares the matcher with a baseline that ranks by the count of shared skills and with random order. The run below is saved in `docs/eval/2026-11-24.txt` with its date and command. Nothing reruns it automatically, and `src/lib/match/docs.test.ts` checks that the table is the saved file and that the saved file is what the code prints.
+`npm run match-eval` measures how often the posting a resume was built from comes back in the top 1, 5 and 10, counting ties fairly. It makes 500 synthetic resumes with seed 7 from the 2500 demo postings, keeps about three quarters of each posting's skills, adds one to three noise skills, and compares the matcher with two skills-only baselines (the share of the posting's skills that the resume has, and the count of shared skills) and with random order. The hit@k numbers are expected values: postings with equal scores share the places at the cut, so a tie does not depend on the id order. The run below is saved in `docs/eval/match.txt` with its date and command. Nothing reruns it automatically, and `src/lib/match/docs.test.ts` checks that the table is the saved file and that the saved file is what the code prints.
 
 <!-- match-eval:start -->
 | method | hit@1 | hit@5 | hit@10 |
 | --- | --- | --- | --- |
-| matcher | 0.060 | 0.154 | 0.236 |
-| overlap only | 0.014 | 0.050 | 0.096 |
+| matcher | 0.042 | 0.151 | 0.239 |
+| share only | 0.019 | 0.081 | 0.144 |
+| overlap only | 0.013 | 0.062 | 0.116 |
 | random order | 0.000 | 0.002 | 0.004 |
 <!-- match-eval:end -->
 
-The matcher is above the overlap count at every k, and both are above random order. These rates are from synthetic labels, where each resume is built from the posting it should find. Many postings list the same skills, so the source posting is often tied with others and hit@1 stays low. The rates say nothing about real resumes.
+The matcher is above both skills-only rows at every k, and all three are above random order. The comparison is not fair to the skills-only rows in one way: the synthetic resumes copy the years and the level of the posting they were built from, so those two signals are easy here, and the gain over `share only` comes from them. For 473 of 500 resumes the source posting has the same matcher score as at least one other posting, which is why hit@1 stays low. These rates are from synthetic labels and say nothing about real resumes.
 
 ## Benchmark
 

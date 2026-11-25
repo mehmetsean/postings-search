@@ -12,5 +12,5 @@ const now = new Date();
 const date = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((n, i) => String(n).padStart(i === 0 ? 4 : 2, "0")).join("-");
 const report = formatReport(result, { date, seed: evalSeed });
 mkdirSync(path.join(root, "docs", "eval"), { recursive: true });
-writeFileSync(path.join(root, "docs", "eval", `${date}.txt`), report);
+writeFileSync(path.join(root, "docs", "eval", "match.txt"), report);
 console.log(report);

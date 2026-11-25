@@ -33,14 +33,14 @@ How to rank:
 
 How to measure quality:
 
-- Build resumes from known postings with a seed, so each resume has one label, the posting it was made from. The resume keeps about three quarters of the posting's skills, adds one to three noise skills, and sometimes has years and a level word. Then count how often the label is in the top 1, 5 and 10. Chosen. It is repeatable from a seed, and it is easy in one way (the resume is built from the posting) and hard in another (many postings list the same skills and cannot be told apart).
+- Build resumes from known postings with a seed, so each resume has one label, the posting it was made from. The resume keeps about three quarters of the posting's skills, adds one to three noise skills, and sometimes has years and a level word that are copied from the posting. Then count how often the label is in the top 1, 5 and 10, with ties sharing credit. Three skills-only references run beside the matcher: `share only`, `overlap only` and random order. Chosen. It is repeatable from a seed, and it is easy in one way (the resume is built from the posting) and hard in another (many postings list the same skills and cannot be told apart).
 - Real resumes with human labels: not available and not allowed in this repository, which holds synthetic data only.
 
 ## Choice
 
 - `src/lib/match/resume.ts` reads the text. Skills: each word of the generator's skill list is searched with a case-insensitive pattern that needs a non-letter, non-digit, non-underscore character on both sides, and a space inside a skill matches any run of white space. Years: the largest whole number that is directly followed by `year`, `years`, `yr` or `yrs` (a fraction is dropped, a number above 40 is ignored). Level: the highest of intern, junior, mid, senior, staff and lead that appears as a whole word.
 - `src/lib/match/score.ts` scores and ranks. Skill share is matched skills divided by the posting's skills, or 0 when the posting lists none. Years fit is 1 when the resume has at least the years the posting asks for, otherwise 1 minus the gap divided by the asked years, and 0.5 when either side has no number. Level fit is 1 minus the distance in the order intern, junior, mid, senior, staff, lead divided by 5, and 0.5 when either side has no level. The result carries the matched and missing skills and two sentences for years and level.
-- `src/lib/match/eval.ts` makes labeled resumes with the generator's random source and counts hits. `scripts/match-eval.ts` runs it on the demo postings and saves the report in `docs/eval/`.
+- `src/lib/match/eval.ts` makes labeled resumes with the generator's random source and counts hits. `scripts/match-eval.ts` runs it on the demo postings and saves the report in `docs/eval/match.txt` (a rerun overwrites it, the date is inside the file). A hit is counted as an expected value: if t postings tie for a score and m places are left at the cut, each gets credit m / t, so the id order does not decide a hit.
 - `src/components/MatchPage.tsx` is the page. It loads the demo postings file once (the same file the search page uses), parses and ranks in memory, and keeps the text in component state only. The form has no field name and its submit is handled in the page, so nothing goes to the address bar.
 
 ## Complexity
@@ -56,4 +56,9 @@ How to measure quality:
 - The words lead and staff can be read as a level when they mean something else.
 - A posting that lists one skill and a resume that has it score the same on skills as a posting that lists five and a resume that has all five. The saved run shows how the matcher compares with the overlap count on the synthetic labels, and that comparison says nothing about real resumes.
 - The page works only in the static build. The server build is unchanged.
+- Skill words used as plain words (`lean`, `reporting`, `ci`) count as skills, hyphenated and joined forms such as `power-bi` and `powerbi` are not found, and `T-SQL` matches `sql`. These are pinned in `src/lib/match/resume.test.ts`.
+- The words lead and staff count as levels even as a verb or a noun, and the highest level word wins.
+- Years are the largest number before a year word: a range gives its last number, a spelled out number gives nothing, and `10 years ago` reads as 10.
+- The synthetic resumes copy the years and level of their posting, so the matcher's gain over `share only` is easy to get here and may not carry over to real resumes.
+- An empty list of postings gives no matches.
 - This is not a hiring decision tool. It ranks synthetic postings by keyword overlap.
