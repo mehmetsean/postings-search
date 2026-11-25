@@ -2,9 +2,9 @@ import { expect, test as base, type Page } from "@playwright/test";
 import { clearKeys } from "./global-setup";
 
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  page: async ({ page }, provide) => {
     await clearKeys(["rate:*"]);
-    await use(page);
+    await provide(page);
   },
 });
 
