@@ -33,7 +33,7 @@ How to rank:
 
 How to measure quality:
 
-- Build resumes from known postings with a seed, so each resume has one label, the posting it was made from. The resume keeps about three quarters of the posting's skills, adds one to three noise skills, and sometimes has years and a level word that are copied from the posting. Then count how often the label is in the top 1, 5 and 10, with ties sharing credit. Three skills-only references run beside the matcher: `share only`, `overlap only` and random order. Chosen. It is repeatable from a seed, and it is easy in one way (the resume is built from the posting) and hard in another (many postings list the same skills and cannot be told apart).
+- Build resumes from known postings with a seed, so each resume has one label, the posting it was made from. The resume keeps about three quarters of the posting's skills, adds one to three noise skills, and sometimes has years and a level word that are copied from the posting. Then count how often the label is in the top 1, 5 and 10, with ties sharing credit. Three references run beside the matcher: `share only`, `overlap only` and random order. run beside the matcher: `share only`, `overlap only` and random order. Chosen. It is repeatable from a seed, and it is easy in one way (the resume is built from the posting) and hard in another (many postings list the same skills and cannot be told apart).
 - Real resumes with human labels: not available and not allowed in this repository, which holds synthetic data only.
 
 ## Choice

@@ -121,6 +121,7 @@ export function formatReport(result: EvalResult, meta: { date: string; seed: num
     "share only uses the matcher's skill share and nothing else. overlap only uses the count of shared skills. random order is the exact chance k / postings.",
     `Each resume is built from one posting: about ${numberWords[Math.round(keepChance * 4)]} quarters of its skills, ${numberWords[noiseMin]} to ${numberWords[noiseMax]} noise skills, and years and level in some.`,
     "When a resume has years or a level word, they are copied from its posting (years within one year), so those two signals are easy here and favor the matcher over the skills-only rows.",
+    "share only and overlap only drop postings with score 0, so a source posting that shares no skill with the resume gets no credit from them.",
     "The labels are synthetic. The rates say nothing about real resumes, and this is not a hiring decision tool.",
     "",
   ];

@@ -63,14 +63,32 @@ describe("numbers in the README prose", () => {
   const file = /docs\/bench\/\d{4}-\d{2}-\d{2}\.txt/.exec(readme)?.[0] ?? "";
   const text = readFileSync(path.join(root, file), "utf8");
 
-  it("quotes the scan p50 and says it is above every route row", () => {
+  it("quotes the scan p50 and says it is above the one at a time route row", () => {
     const rows = benchRows(text);
     const scan = rows.find((row) => row.name.startsWith("scan"));
-    const routes = rows.filter((row) => row.name.startsWith("route"));
+    const serial = rows.find((row) => row.name === "route, no cache, one at a time");
     expect(scan).toBeDefined();
-    expect(routes.length).toBe(3);
-    expect(readme).toContain(`p50 of the scan (${scan?.p50} ms, one query at a time)`);
-    for (const row of routes) expect(Number(scan?.p50)).toBeGreaterThan(Number(row.p50));
+    expect(serial).toBeDefined();
+    expect(rows.filter((row) => row.name.startsWith("route")).length).toBe(3);
+    expect(readme).toContain(`p50 of the scan (${scan?.p50} ms, one query at a time) is higher than the p50 of route, no cache, one at a time (${serial?.p50} ms)`);
+    expect(readme).toContain("depend on machine load");
+    expect(Number(scan?.p50)).toBeGreaterThan(Number(serial?.p50));
+  });
+
+  it("quotes the Numbers summary from the saved files", () => {
+    const rows = benchRows(text);
+    const serial = rows.find((row) => row.name === "route, no cache, one at a time");
+    const hit = rows.find((row) => row.name === "route, redis cache hit");
+    const evalText = readFileSync(path.join(root, "docs", "eval", "match.txt"), "utf8");
+    const matcher = /^matcher\s+\S+\s+\S+\s+(\S+)$/m.exec(evalText)?.[1];
+    const share = /^share only\s+\S+\s+\S+\s+(\S+)$/m.exec(evalText)?.[1];
+    expect(serial).toBeDefined();
+    expect(hit).toBeDefined();
+    expect(matcher).toBeDefined();
+    expect(share).toBeDefined();
+    expect(readme).toContain(`one at a time, 100,000 postings: p50 ${serial?.p50} ms. With a Redis cache hit: p50 ${hit?.p50} ms.`);
+    expect(readme).toContain(`hit@10 on 500 synthetic resumes: ${matcher}, against ${share} for share only.`);
+    expect(readme).toContain("All numbers are from synthetic data, saved from one run on one Mac");
   });
 
   it("quotes the sizes, the query count, the repeats and the concurrency the file prints", () => {

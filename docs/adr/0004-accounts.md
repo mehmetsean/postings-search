@@ -59,7 +59,7 @@ Data model, in `src/lib/accounts/model.ts` (types, limits, paths) and `firestore
 
 - The rules and the TypeScript model state each limit twice. `tests/rules/rules.test.ts` writes documents built by the model code to the emulator, so a limit that drifts apart fails a test, and `model.test.ts` checks each limit from the TypeScript side.
 - Firestore rules count characters, so the longest title and company that the posting schema allows (200 and 120 characters, also with euro signs and emoji) pass the rules (`tests/rules/rules.test.ts`).
-- The emulators need a JDK. The CI workflow installs JDK 21 (.github/workflows/ci.yml). The first run downloads the emulator file once. The emulator scripts pass `--non-interactive`.
+- The emulators need a JDK. CI uses a JDK 21 that is already installed. The first run downloads the emulator file once. The emulator scripts pass `--non-interactive`.
 - Signing out as a guest loses that guest's saved items, because a guest has no email or password to sign in again.
 - Passwords exist only in the Auth emulator and are lost when it stops. Saved items are lost the same way, because no emulator data is exported.
 - Bundle size with accounts off is not measured.
