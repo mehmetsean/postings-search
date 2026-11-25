@@ -285,13 +285,13 @@ describe("AccountProvider saving", () => {
     expect(m.putSearch).not.toHaveBeenCalled();
   });
 
-  it("says the item may still be saved after a write timeout", async () => {
+  it("says the change may still have been made after a write timeout", async () => {
     await signedIn();
     m.putPosting.mockReturnValueOnce(new Promise(() => {}));
     const saving = account.savePosting(posting);
     await act(async () => vi.advanceTimersByTimeAsync(10000));
     const message = await saving;
-    expect(message).toContain("may still be saved");
+    expect(message).toContain("may still have been made");
     expect(m.putPosting).toHaveBeenCalledTimes(1);
     expect(await account.savePosting(posting)).toBeNull();
     expect(m.putPosting.mock.calls[0]?.slice(1)).toEqual(m.putPosting.mock.calls[1]?.slice(1));
@@ -341,6 +341,6 @@ describe("AccountProvider saved searches", () => {
     m.putSearch.mockReturnValueOnce(new Promise(() => {}));
     const hung = account.saveSearch("n", "q=b");
     await act(async () => vi.advanceTimersByTimeAsync(10000));
-    expect(await hung).toContain("may still be saved");
+    expect(await hung).toContain("may still have been made");
   });
 });

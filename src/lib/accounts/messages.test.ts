@@ -22,7 +22,7 @@ describe("timeout and save messages", () => {
   it("says there was no answer after a timeout", () => {
     expect(authMessage(new Error("timeout"))).toBe(authNoAnswer);
     expect(authNoAnswer).toBe("No answer from the service, try again");
-    expect(noAnswer).toContain("may still be saved");
+    expect(noAnswer).toContain("may still have been made");
     expect(saveMessage(new Error("timeout"))).toBe(noAnswer);
   });
 

@@ -10,7 +10,7 @@ const known: Record<string, string> = {
   "auth/network-request-failed": "The sign-in service cannot be reached",
 };
 
-export const noAnswer = "No answer from the service. The item may still be saved, check the Saved page.";
+export const noAnswer = "No answer from the service. The change may still have been made, check the Saved page.";
 export const authNoAnswer = "No answer from the service, try again";
 export const noAuthAnswer = "The account service did not answer. Reload the page to try again.";
 

@@ -29,7 +29,7 @@ Where the entitlement lives:
 Limit on saved items:
 
 - A counter document updated in the same write: a rule would have to read and check it, and the client would have to update two documents in one batch.
-- Fixed slot ids for saved searches, `s1` to `s20`. Chosen. The rules accept only those ids, so at most 20 saved searches exist per user, and the client picks the slot inside a transaction that reads the 20 slots, so two saves from two tabs never share a slot and a retry of a search that is already saved adds no copy (`src/lib/accounts/store.test.ts`). The rules allow a create and no update of a saved search, so a slot is never overwritten. `tests/rules/rules.test.ts` fills 20 slots and rejects a 21st.
+- Fixed slot ids for saved searches, `s1` to `s20`. Chosen. The rules accept only those ids, so at most 20 saved searches exist per user, and the client picks the slot inside a transaction that reads the 20 slots, so two saves from two tabs never share a slot and a retry of a search that is already saved adds no copy, because a search with the same name and query is merged into its existing slot (`src/lib/accounts/store.test.ts`). The rules allow a create and no update of a saved search, so a slot is never overwritten. `tests/rules/rules.test.ts` fills 20 slots and rejects a 21st.
 - Saved postings have no count cap. The document id is the posting id, so each posting is saved once, but rules cannot look into the search index to check that the id exists, so a user can write any number of made-up ids that match the posting id pattern. This is a blocker before any real project: a cap needs a counter document or a server-side write path, and neither is built.
 
 ## Choice
@@ -49,11 +49,11 @@ Data model, in `src/lib/accounts/model.ts` (types, limits, paths) and `firestore
 - The sign-in page offers email and password (create account and sign in) and an anonymous guest. `src/lib/accounts/messages.ts` turns Firebase error codes into plain messages.
 - Ports: `scripts/emulator-config.mjs` has three profiles, each with its own defaults and variable prefix: `EMU_` for `npm run emulators` (Auth 9099, Firestore 8080), `RULES_` for `npm run test:rules` and `E2E_` for `npm run e2e`. The emulator UI is off. The script writes a config file in `.emulator/` from these values, because `firebase.json` has no variables.
 - `firebase-admin` is a development dependency in this step. The rules test uses it. `setAlertsEntitlement` (`src/lib/accounts/entitlement.ts`) is the function the billing step is planned to call from the webhook.
-- Waits end: an account call with no answer after 10 seconds shows a message. For a save the message says the item may still be saved. The first auth answer and the first snapshots also have a 10 second limit, after which the page shows a problem instead of loading forever (`src/components/AccountProvider.test.tsx`). Sign out uses the same limit.
+- Waits end: an account call with no answer after 10 seconds shows a message. For a save or remove the message says the change may have been made. The first auth answer and the first snapshots also have a 10 second limit, after which the page shows a problem instead of loading forever (`src/components/AccountProvider.test.tsx`). Sign out uses the same limit.
 
 ## Dependency audit
 
-`npm audit --omit=dev` reports no advisory with `@grpc/grpc-js` pinned to 1.14.7 by `overrides` in `package.json`. Under `firebase` 13.4.0 the installed version was 1.9.16, which had two high advisories. `npm audit` (with dev dependencies) still lists moderate advisories in `@opentelemetry/core`, `glob`, `minimatch` and `uuid`. They come through `firebase-tools`, which runs only on the developer machine and in CI to start the emulators, and no fix is applied in this step. Rerun `npm audit` to see the current list.
+`npm audit --omit=dev` reports no advisory with `@grpc/grpc-js` pinned to 1.14.7 by `overrides` in `package.json`. Under `firebase` 13.4.0 the installed version was 1.9.16 (`git show 44039c1:package-lock.json | grep -A1 '"node_modules/@grpc/grpc-js"'`), which had two high advisories. `npm audit` (with dev dependencies) still lists moderate advisories in `@opentelemetry/core`, `glob`, `minimatch` and `uuid`. They come through `firebase-tools`, which runs only on the developer machine and in CI to start the emulators, and no fix is applied in this step. Rerun `npm audit` to see the current list.
 
 ## Consequences
 

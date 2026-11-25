@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import type { Page } from "@playwright/test";
-import { alert, createAccount, expect, newEmail, noOverflow, password, status, tabThroughAll, test } from "./helpers";
+import { accountBar, alert, createAccount, expect, newEmail, noOverflow, password, status, tabThroughAll, test } from "./helpers";
 
 async function violations(page: Page) {
   const results = await new AxeBuilder({ page }).analyze();
@@ -13,7 +13,7 @@ test("sign up, sign out and sign in again", async ({ page }, info) => {
   await expect(page).toHaveURL("/");
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page.getByRole("link", { name: "Sign in" })).toBeVisible();
-  await expect(page.getByText("Signed in as")).toHaveCount(0);
+  await expect(accountBar(page)).not.toContainText("Signed in as");
   await page.getByRole("link", { name: "Sign in" }).click();
   await page.getByLabel("Email").fill(email);
   await page.getByLabel("Password").fill("wrong-pass");
@@ -21,7 +21,8 @@ test("sign up, sign out and sign in again", async ({ page }, info) => {
   await expect(alert(page)).toHaveText("Email or password is wrong");
   await page.getByLabel("Password").fill(password);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await expect(accountBar(page)).toContainText(`Signed in as ${email}`);
 });
 
 test("a second sign up with the same email says so", async ({ page }, info) => {
@@ -47,7 +48,8 @@ test("a weak password is refused", async ({ page }, info) => {
 test("a guest can save a posting", async ({ page }) => {
   await page.goto("/signin");
   await page.getByRole("button", { name: "Continue as guest" }).click();
-  await expect(page.getByText("Signed in as guest")).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await expect(accountBar(page)).toContainText("Signed in as guest");
   await page.goto("/postings/fx-0009-bi-dev");
   await page.getByRole("button", { name: "Save BI Developer" }).click();
   await expect(page.getByRole("button", { name: "Remove from saved BI Developer" })).toBeEnabled();
@@ -84,7 +86,7 @@ test("save a posting from the results, see it on the Saved page, keep it after r
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Analytics Engineer");
   await expect(page.getByRole("button", { name: "Remove from saved Analytics Engineer" })).toBeVisible();
   await page.getByRole("button", { name: "Remove from saved Analytics Engineer" }).click();
-  await expect(page.getByRole("button", { name: "Save Analytics Engineer" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Save Analytics Engineer" })).toBeEnabled();
   await page.goto("/saved");
   await expect(page.getByText("No saved postings yet.")).toBeVisible();
 });
@@ -218,5 +220,6 @@ test("sign in with the keyboard only", async ({ page }, info) => {
   await page.keyboard.press("Tab");
   await page.keyboard.type(password);
   await page.keyboard.press("Enter");
-  await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+  await expect(page).toHaveURL("/");
+  await expect(accountBar(page)).toContainText(`Signed in as ${email}`);
 });
