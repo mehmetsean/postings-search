@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { createDebounce, createLoader, searchDelayMs, type LoadResult } from "@/lib/ui/loader";
+import { createDebounce, createLoader, searchDelayMs, type FetchFn, type LoadResult } from "@/lib/ui/loader";
 import type { SearchData } from "@/lib/ui/response";
 import { apiQuery, emptyState, normalizeQ, pageSize, readState, stateToQuery, withChange, type UiState } from "@/lib/ui/state";
 import { Filters } from "./Filters";
@@ -24,6 +24,39 @@ function hrefFor(state: UiState): string {
   return query === "" ? "/" : `/?${query}`;
 }
 
+function historyUrl(href: string): string {
+  return href === "/" ? window.location.pathname : href.slice(1);
+}
+
+type PageLinkProps = { href: string; rel?: string; historyNav: boolean; go: (href: string) => void; children: React.ReactNode };
+
+function PageLink({ href, rel, historyNav, go, children }: PageLinkProps) {
+  if (!historyNav) {
+    return (
+      <Link href={href} scroll={false} rel={rel} onClick={toStatus}>
+        {children}
+      </Link>
+    );
+  }
+  return (
+    <a
+      href={href === "/" ? "." : href.slice(1)}
+      rel={rel}
+      onClick={(event) => {
+        event.preventDefault();
+        toStatus();
+        go(href);
+      }}
+    >
+      {children}
+    </a>
+  );
+}
+
+function toStatus() {
+  document.getElementById("status")?.focus();
+}
+
 function statusText(data: SearchData | null, error: boolean, loading: boolean): string {
   if (loading) return "Loading results";
   if (error) return "Search failed";
@@ -35,7 +68,11 @@ function statusText(data: SearchData | null, error: boolean, loading: boolean): 
   return `${total} ${total === 1 ? "posting" : "postings"} found, page ${page} of ${pages}`;
 }
 
-export function SearchApp() {
+type Props = { fetchFn?: FetchFn; plainTitles?: boolean; historyNav?: boolean };
+
+const browserFetch: FetchFn = (url, init) => fetch(url, init);
+
+export function SearchApp({ fetchFn = browserFetch, plainTitles = false, historyNav = false }: Props) {
   const router = useRouter();
   const search = useSearchParams().toString();
   const state = useMemo(() => readState(search), [search]);
@@ -54,7 +91,7 @@ export function SearchApp() {
   }
 
   useEffect(() => {
-    const loader = createLoader(fetch, (result: LoadResult) => {
+    const loader = createLoader(fetchFn, (result: LoadResult) => {
       if (result.kind === "ok") {
         setAnswer({ key, data: result.data, error: null });
         setFacets(result.data.facets);
@@ -62,15 +99,18 @@ export function SearchApp() {
     });
     loader.load(query);
     return () => loader.cancel();
-  }, [query, key]);
+  }, [query, key, fetchFn]);
 
   const go = useCallback(
     (next: UiState, mode: "push" | "replace") => {
       const href = hrefFor(next);
-      if (mode === "push") router.push(href, { scroll: false });
+      if (historyNav) {
+        if (mode === "push") window.history.pushState(null, "", historyUrl(href));
+        else window.history.replaceState(null, "", historyUrl(href));
+      } else if (mode === "push") router.push(href, { scroll: false });
       else router.replace(href, { scroll: false });
     },
-    [router],
+    [router, historyNav],
   );
 
   const typing = useMemo(
@@ -101,8 +141,8 @@ export function SearchApp() {
     go(emptyState, "push");
   }
 
-  function toStatus() {
-    document.getElementById("status")?.focus();
+  function goTo(href: string) {
+    if (historyNav) window.history.pushState(null, "", historyUrl(href));
   }
 
   function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -194,9 +234,9 @@ export function SearchApp() {
           {data !== null && data.total > 0 && data.hits.length === 0 && !loading ? (
             <div className="empty">
               <p>Page {state.page} is past the last page</p>
-              <Link href={hrefFor({ ...state, page: 1 })} scroll={false} onClick={toStatus}>
+              <PageLink href={hrefFor({ ...state, page: 1 })} historyNav={historyNav} go={goTo}>
                 Go to page 1
-              </Link>
+              </PageLink>
             </div>
           ) : null}
 
@@ -212,7 +252,7 @@ export function SearchApp() {
           {data !== null && data.hits.length > 0 ? (
             <ul className="result-list">
               {data.hits.map((hit) => (
-                <ResultItem key={hit.id} hit={hit} from={from} />
+                <ResultItem key={hit.id} hit={hit} from={from} plainTitle={plainTitles} />
               ))}
             </ul>
           ) : null}
@@ -220,9 +260,9 @@ export function SearchApp() {
           {data !== null && data.total > pageSize ? (
             <nav aria-label="Pages" className="pager">
               {state.page > 1 ? (
-                <Link href={hrefFor({ ...state, page: state.page - 1 })} scroll={false} rel="prev" onClick={toStatus}>
+                <PageLink href={hrefFor({ ...state, page: state.page - 1 })} rel="prev" historyNav={historyNav} go={goTo}>
                   Previous
-                </Link>
+                </PageLink>
               ) : (
                 <span aria-disabled="true">Previous</span>
               )}
@@ -230,9 +270,9 @@ export function SearchApp() {
                 Page {state.page} of {pages}
               </span>
               {state.page < pages ? (
-                <Link href={hrefFor({ ...state, page: state.page + 1 })} scroll={false} rel="next" onClick={toStatus}>
+                <PageLink href={hrefFor({ ...state, page: state.page + 1 })} rel="next" historyNav={historyNav} go={goTo}>
                   Next
-                </Link>
+                </PageLink>
               ) : (
                 <span aria-disabled="true">Next</span>
               )}

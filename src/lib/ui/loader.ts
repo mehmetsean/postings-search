@@ -7,7 +7,7 @@ export type LoadResult =
   | { kind: "ok"; data: SearchData }
   | { kind: "error"; status: number; message: string };
 
-type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
+export type FetchFn = (url: string, init?: RequestInit) => Promise<Response>;
 
 export function createLoader(fetchFn: FetchFn, onResult: (result: LoadResult) => void) {
   let current: AbortController | null = null;

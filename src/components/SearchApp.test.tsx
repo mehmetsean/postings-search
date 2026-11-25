@@ -465,3 +465,38 @@ describe("SearchApp with an account", () => {
     expect(account.saveSearch).toHaveBeenCalledWith("Remote dbt", "q=dbt&remote=remote&page=2");
   });
 });
+
+describe("SearchApp with its own fetch function", () => {
+  it("asks the given function instead of the network and shows plain titles", async () => {
+    const calls: string[] = [];
+    const own = async (url: string) => {
+      calls.push(url);
+      return new Response(JSON.stringify(body([hit("gen-000001", "Data Analyst")])));
+    };
+    render(<SearchApp fetchFn={own} plainTitles />);
+    await flush();
+    expect(calls).toEqual(["/api/search?pageSize=10"]);
+    expect(pending).toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "Data Analyst", level: 2 })).toBeTruthy();
+    expect(screen.queryAllByRole("link")).toHaveLength(0);
+  });
+
+  it("uses the history API and no router push when history navigation is on", async () => {
+    const push = vi.spyOn(window.history, "pushState");
+    const replace = vi.spyOn(window.history, "replaceState");
+    nav.set("/?q=data&page=2");
+    render(<SearchApp historyNav />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")], 25));
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: "Remote (2)" }));
+    expect(push).toHaveBeenLastCalledWith(null, "", "?q=data&remote=remote");
+    fireEvent.click(screen.getByRole("link", { name: "Previous" }));
+    expect(push).toHaveBeenLastCalledWith(null, "", "?q=data");
+    expect(screen.getByRole("link", { name: "Previous" }).getAttribute("href")).toBe("?q=data");
+    expect(nav.push).not.toHaveBeenCalled();
+    expect(nav.replace).not.toHaveBeenCalled();
+    expect(replace).not.toHaveBeenCalled();
+    push.mockRestore();
+    replace.mockRestore();
+  });
+});

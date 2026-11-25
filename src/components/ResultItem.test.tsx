@@ -41,6 +41,16 @@ describe("ResultItem", () => {
     expect(screen.getAllByRole("listitem").map((li) => li.textContent)).toContain("excel");
   });
 
+  it("shows a heading and no link for a plain title", () => {
+    render(
+      <ul>
+        <ResultItem hit={hit} from="" plainTitle />
+      </ul>,
+    );
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(screen.getByRole("heading", { name: "Operations Analyst", level: 2 })).toBeTruthy();
+  });
+
   it("says salary not listed for a null salary", () => {
     show({ ...hit, salaryMin: null, salaryMax: null });
     expect(screen.getByText("Salary not listed")).toBeTruthy();
