@@ -53,3 +53,10 @@ The browser tests create test users on the Firebase Auth emulator. Every email a
 - License: all rights reserved, same as the rest of the repository.
 
 Check: `npm test` reads each file in src/lib/billing/samples.test.ts and checks the type, the `livemode` flag and the id prefix. `npm run test:rules` sends signed events to the webhook route on the emulators.
+
+## Synthetic resumes (made at run time)
+
+- `npm run match-eval` makes 500 short resume texts from the demo postings with a seed (`src/lib/match/eval.ts`). Each text lists skills from the generator's word list, with some years and a level word. They are not stored, and no real resume or person is used.
+- The saved result is `docs/eval/2026-11-24.txt`. License: all rights reserved, same as the rest of the repository.
+
+Check: `src/lib/match/docs.test.ts` runs the same code and compares its table with the saved file.

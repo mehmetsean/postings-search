@@ -1,6 +1,6 @@
 # postings-search spec (v0.1)
 
-Status: steps 1 to 6 of 7 are built (scaffold, search API, search page, accounts, billing, static demo and benchmark). Everything else below describes planned behavior unless it is written in the present tense.
+Status: steps 1 to 7 of 7 are built (scaffold, search API, search page, accounts, billing, static demo and benchmark, resume matching). Everything else below describes planned behavior unless it is written in the present tense.
 
 ## Problem
 
@@ -23,7 +23,7 @@ postings-search is one small full-stack job posting search app for learning and 
 - Accounts: sign in on the emulator, saved postings and saved searches (see the Accounts section and docs/adr/0004-accounts.md). Firestore security rules let only the Admin SDK write the entitlement document, and the billing webhook calls it (see the Billing section). The rules tests use @firebase/rules-unit-testing on the emulator.
 - Alerts plan: a checkout flow against stripe-mock (see the Billing section and docs/adr/0005-billing.md). Payloads are hand-written synthetic events in Stripe's event shape, signed with a local test secret. No Stripe CLI and no Stripe account. The webhook verifies the signature and sets the entitlement flag.
 - Static demo: a separate static build (`npm run build:static`) that searches the prebuilt JSON file in the browser through `lib/filter`, in a reduced mode with no server, accounts, saved items, alerts or posting pages. It uses the base path `/postings-search`, the path of a GitHub Pages site for this repository. Pages is not turned on.
-- Resume matching (optional, last step): a text resume is planned to be parsed in the browser, with ranked postings and the reasons shown.
+- Resume matching (static build only): a pasted text resume is parsed in the browser, and the ten best synthetic postings are shown with the reasons. See the Resume matching section and docs/adr/0007-resume-matching.md.
 
 ## Non-goals
 
@@ -182,7 +182,7 @@ Design choices are in docs/adr/0005-billing.md. Each line names the test that ch
 
 ## Test plan
 
-Built (steps 1 to 6):
+Built (steps 1 to 7):
 
 - unit tests for the posting validator, the fixture and NDJSON loaders, the parameter parser, the query builder, the highlight splitter, the response mapper, the cache key, the rate limit window boundary with a fake clock and the route handler with fake services.
 - Property tests with fast-check cover the loader (random input loads or gives a clean error), the parameter parser (never throws, returns an object or a field error), the cache key (parameter order and skill order do not matter) and the query builder (only allowed clauses).
@@ -199,11 +199,31 @@ Built (steps 1 to 6):
 - Browser tests of the static build (`e2e-static/static.spec.ts`, `npm run e2e:static`) run at 1280 and 390 pixels and are listed in the README.
 - The bench script is run by hand, and its pure parts are tested.
 - Three smaller checks cover the carried fixes: a too large webhook body whose cancel never finishes still answers 413 at once (`src/lib/billing/handler.test.ts`), and the text and exit codes of `npm run send-event` (`src/lib/billing/sendcli.test.ts`).
+- Step 7 adds unit and property tests for the resume parser and the scorer (`src/lib/match/resume.test.ts`, `src/lib/match/score.test.ts`), tests for the labeled resume maker and the hit counts (`src/lib/match/eval.test.ts`), a test that checks every README number against the saved run and that the saved run is what the code prints (`src/lib/match/docs.test.ts`), component tests for the page (`src/components/MatchPage.test.tsx`), and browser tests of the static build (`e2e-static/match.spec.ts`).
 
 Planned:
 
 - Property-based: the validator is planned to reject every record with one field removed or retyped.
 - The loader is planned to be run once against the real generator export when it exists. It has been run on 5000 generated records (`src/lib/generate/generate.test.ts`, which writes the file to a temporary folder) and on 100,000 in the benchmark.
+
+## Resume matching
+
+Each line names the test that checks it.
+
+- The page `/match/` of the static build takes pasted plain text only, with no file upload (`e2e-static/match.spec.ts`).
+- The text is limited to 20,000 characters. 20,000 is accepted and 20,001 gives the message `The resume text is too long: 20,000 characters at most, and this one has 20,001.` (`src/lib/match/resume.test.ts`, `src/components/MatchPage.test.tsx`, `e2e-static/match.spec.ts`).
+- Skills come from the skill words of the generator (33 words, `skillVocabulary`). A skill matches ignoring case, only as a whole word, and a space inside a skill matches any white space, so `power bi` matches across a line break and `sql` does not match inside `postgresql` (`src/lib/match/resume.test.ts`).
+- Years are the largest whole number directly followed by year, years, yr or yrs. A fraction is dropped and a number above 40 is ignored (`src/lib/match/resume.test.ts`).
+- The level is the highest of intern, junior, mid, senior, staff and lead found as a whole word, with `mid-level`, `mid level` and `midlevel` for mid (`src/lib/match/resume.test.ts`).
+- The score is 0.6 times the skill share, plus 0.25 times the years fit, plus 0.15 times the level fit. It is from 0 to 1, it reaches both ends, and adding a skill that the resume lacks never lowers it (`src/lib/match/score.test.ts`, with property tests).
+- The skill share is the matched skills divided by the posting's skills. The years fit is 1 when the resume has at least the asked years and otherwise falls in a straight line to 0. The level fit falls by one fifth for each step between levels. A missing number or level on either side gives 0.5 (`src/lib/match/score.test.ts`, with values worked out by hand).
+- The ranking sorts by score, high first, then by posting id. Postings that share no skill with the resume are left out, and ten are shown. The order does not depend on the order of the input (`src/lib/match/score.test.ts`).
+- Each result shows the score out of 100, the matched skills, the missing skills, a sentence about years and a sentence about the level, all as text (`src/components/MatchPage.test.tsx`, `e2e-static/match.spec.ts`).
+- The page shows what it read from the text (skills, years, level), an empty state when no known skill is found, and an error with a new try when the postings file cannot be loaded (`src/components/MatchPage.test.tsx`, `e2e-static/match.spec.ts`).
+- The text stays in the browser: no request carries it, nothing is written to local storage, session storage or cookies, and the address does not change, through the whole flow from the search page (`e2e-static/match.spec.ts`).
+- The page has no axe violations, no horizontal scroll at 390 pixels with an unbroken text of 5000 characters, a 3 pixel focus ring on every control, and works with the keyboard alone (`e2e-static/match.spec.ts`).
+- The hit rate is measured by `npm run match-eval` on 500 synthetic resumes made from the 2500 demo postings with seed 7. It prints hit at 1, 5 and 10 for the matcher, for a baseline that ranks by the count of shared skills, and for random order. One run is saved in `docs/eval/` with its date and command, and the README quotes it (`src/lib/match/docs.test.ts`).
+- The same seed gives the same resumes, every resume keeps at least one skill of its posting, and noise and dropped skills both occur (`src/lib/match/eval.test.ts`).
 
 ## Benchmark
 
@@ -211,7 +231,7 @@ Planned:
 
 ## Demo
 
-The static mode is a separate build (`STATIC_DEMO=1`, run by `npm run build:static`) that reuses the search page components and `lib/filter`, and searches `data/demo/postings.json` (2500 synthetic postings) in the browser with no server. The page says it is a reduced mode with synthetic data and no accounts, saved items or alerts. Highlights are rendered as text segments. The clock for posted within is the newest posted date in the file. Two PNG screenshots, taken with Playwright, are in `docs/screenshots/`. Design choices are in docs/adr/0006-static-demo-and-benchmark.md.
+The static mode is a separate build (`STATIC_DEMO=1`, run by `npm run build:static`) that reuses the search page components and `lib/filter`, and searches `data/demo/postings.json` (2500 synthetic postings) in the browser with no server. The page says it is a reduced mode with synthetic data and no accounts, saved items or alerts. Highlights are rendered as text segments. The clock for posted within is the newest posted date in the file. Two PNG screenshots, taken with Playwright, are in `docs/screenshots/`. The static build also has the `/match/` page, linked from the search page. Design choices are in docs/adr/0006-static-demo-and-benchmark.md and docs/adr/0007-resume-matching.md.
 
 ## Limits
 
@@ -222,7 +242,7 @@ The static mode is a separate build (`STATIC_DEMO=1`, run by `npm run build:stat
 - stripe-mock returns fixed canned objects, keeps no state and does not send webhooks. The events are hand-written synthetic files, signed locally, and can differ from real ones. The billing code has never run against a real Stripe account.
 - Order is kept by the `created` time of each event per user, which has whole seconds only, so two events in the same second are applied in arrival order. Subscription states other than deleted, and refunds, are not handled. `billingEvents` and `billingState` documents are never deleted.
 - The webhook gives the database write 10 seconds. After that it answers 500, but the write can still finish later. A sender that retries the same event then gets `duplicate` with the flag already set, so nothing is lost or applied twice, but the sender never sees `applied` for that event (`src/lib/billing/handler.test.ts`).
-- Resume matching is planned to use keyword and skill overlap with listed reasons, with a hit rate planned to be measured on labeled synthetic data. It is not a hiring decision tool.
+- Resume matching is keyword matching on 33 skill words, and its hit rate is measured on synthetic resumes built from the postings, so the rate says nothing about real resumes. It is not a hiring decision tool. The page exists in the static build only.
 - Latency numbers describe one run on one Mac with one index size.
 - The static mode ranks with a weighted word count, so the order of text results can differ from the server. Its word splitter is a regular expression that was compared with Elasticsearch on eight sample strings only.
 
@@ -236,7 +256,7 @@ Steps 1 to 6 are built. Steps 1 to 3 form a walking skeleton that runs end to en
 4. Accounts (built): Firebase emulator, sign in, saved postings and saved searches, rules tests.
 5. Billing (built): alerts page, Stripe Checkout through stripe-mock, signed webhook sets the entitlement, event id idempotency.
 6. Static demo mode (built): pure filter, seeded generator, static build and browser tests, benchmark with a saved run, screenshots, README.
-7. Optional: resume matching, parsed in the browser, ranked matches with reasons.
+7. Resume matching (built): parsed in the browser, ranked matches with reasons, a measured hit rate on labeled synthetic resumes, the page in the static build.
 
 ## License
 
