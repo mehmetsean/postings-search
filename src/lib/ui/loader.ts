@@ -1,5 +1,7 @@
 import { errorMessage, parseSearchResponse, type SearchData } from "./response";
 
+export const searchDelayMs = 250;
+
 export type LoadResult =
   | { kind: "ok"; data: SearchData }
   | { kind: "error"; status: number; message: string };
