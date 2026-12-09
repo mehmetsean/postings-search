@@ -7,3 +7,4 @@ One line per decision made without asking.
 - 2026-12-09: added CONTRIBUTING.md that repeats the README rule (no outside code, issues welcome). No other repo of the account had one to copy.
 - 2026-12-09: the Docker steps (Elasticsearch, Redis, stripe-mock), the emulators and the browser tests were not run here: no Docker daemon. The static demo steps were run (build, serve, the page and the match page answer 200).
 - 2026-12-09: the setup-node bump (PR 2) was not run. Its old green run was on the self-hosted runner, where the setup-node step is skipped.
+- 2026-12-09: SECURITY.md sends reporters to the "Report a vulnerability" button, but private vulnerability reporting is off for this repo (GitHub API, 9 Dec 2026). Turning it on is a settings change for the owner, so SECURITY.md now also gives the LinkedIn contact that postings-pipeline uses.
