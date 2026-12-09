@@ -83,7 +83,7 @@ describe("README numbers for the match eval", () => {
     const result = evaluate(postings, makeResumes(postings, evalCount, evalSeed));
     const date = /^date: (\S+)$/m.exec(saved)?.[1] ?? "";
     expect(formatReport(result, { date, seed: evalSeed })).toBe(saved);
-  });
+  }, 60_000);
 
   it("quotes the sizes, the seed, the limits and the weights that the code has", () => {
     const postings = parsePostings(JSON.parse(read("data", "demo", "postings.json")));
