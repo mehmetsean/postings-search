@@ -8,5 +8,6 @@ fi
 case "${1:-}" in
   up) $compose up -d --wait ;;
   down) $compose down ;;
-  *) echo "Usage: scripts/services.sh up|down" >&2; exit 2 ;;
+  pull) $compose pull ;;
+  *) echo "Usage: scripts/services.sh up|down|pull" >&2; exit 2 ;;
 esac
