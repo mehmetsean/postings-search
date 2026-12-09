@@ -518,4 +518,43 @@ describe("SearchApp with its own fetch function", () => {
     push.mockRestore();
     replace.mockRestore();
   });
+
+  it("replaces the history entry after typing when history navigation is on", async () => {
+    const push = vi.spyOn(window.history, "pushState");
+    const replace = vi.spyOn(window.history, "replaceState");
+    render(<SearchApp historyNav />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    fireEvent.change(screen.getByRole("textbox", { name: "Search postings" }), { target: { value: "dbt" } });
+    await act(async () => vi.advanceTimersByTimeAsync(250));
+    expect(replace).toHaveBeenLastCalledWith(null, "", "?q=dbt");
+    expect(push).not.toHaveBeenCalled();
+    expect(nav.replace).not.toHaveBeenCalled();
+    push.mockRestore();
+    replace.mockRestore();
+  });
+
+  it("goes back to the page path when Escape empties the search with history navigation on", async () => {
+    const push = vi.spyOn(window.history, "pushState");
+    nav.set("/?q=data");
+    render(<SearchApp historyNav />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    fireEvent.keyDown(screen.getByRole("textbox", { name: "Search postings" }), { key: "Escape" });
+    expect(push).toHaveBeenLastCalledWith(null, "", window.location.pathname);
+    expect(nav.push).not.toHaveBeenCalled();
+    push.mockRestore();
+  });
+});
+
+describe("SearchApp sort", () => {
+  it("drops the sort from the URL when Relevance is picked again", async () => {
+    nav.set("/?q=sql&sort=date");
+    render(<SearchApp />);
+    reply(0, body([hit("fx-0001-a", "Data Analyst")]));
+    await flush();
+    fireEvent.change(screen.getByRole("combobox", { name: "Sort" }), { target: { value: "relevance" } });
+    expect(nav.push).toHaveBeenLastCalledWith("/?q=sql", { scroll: false });
+    expect(nav.get()).toBe("q=sql");
+  });
 });
