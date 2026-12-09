@@ -122,7 +122,7 @@ If the index does not exist the API answers 500 `internal`. Run `npm run load-in
 
 ## Checks
 
-`npm run check` runs lint, typecheck, unit, integration, rules, e2e, e2e:static and dashes. It is run locally before every push. The CI workflow runs the same steps on every pull request and every push to main. Its GitHub-hosted path (ubuntu-latest, Node 24) has not run yet; it starts when the repository is public. `npm run bench` is not part of it. The emulators need JDK 21. The CI workflow puts it on the path and prints `java -version` before the emulators start. The integration tests need the services from `npm run services:up` and Docker. Ports, environment variables, the test databases, coverage thresholds, the browser tests and the dash check are described in [docs/checks.md](docs/checks.md).
+`npm run check` runs lint, typecheck, unit, integration, rules, e2e, e2e:static and dashes. It is run locally before every push. The CI workflow runs the same steps on every pull request and every push to main. Since the repository is public it runs on GitHub-hosted ubuntu-latest with Node 24 (first green run on 9 December 2026, on pull request 21). `npm run bench` is not part of it. The emulators need JDK 21. The CI workflow puts it on the path and prints `java -version` before the emulators start. The integration tests need the services from `npm run services:up` and Docker. Ports, environment variables, the test databases, coverage thresholds, the browser tests and the dash check are described in [docs/checks.md](docs/checks.md).
 
 ## Alerts plan with stripe-mock
 
