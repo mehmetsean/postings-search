@@ -12,7 +12,7 @@ A reader should be able to try the search without Docker, and the README needs l
 - One Next.js app builds both modes, and the normal build and its tests stay as they are.
 - Data is synthetic. The committed demo set stays small, and the 100,000 record set is never committed.
 - The benchmark runs once on one Mac, writes its output to a text file, and the README quotes only numbers from that file.
-- GitHub Pages is not turned on and no deploy workflow runs while the repository is private.
+- The static build is served by GitHub Pages under `/postings-search` and deployed from main by `.github/workflows/pages.yml`.
 
 ## Options
 
