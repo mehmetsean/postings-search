@@ -1,5 +1,7 @@
 # postings-search
 
+Live demo (static mode, synthetic data): https://mehmetsean.github.io/postings-search/
+
 ![Search results for dbt among lead postings in the static demo, desktop layout](docs/screenshots/static-demo-desktop.png)
 
 A small full-stack job posting search app for learning and portfolio use. It indexes synthetic postings in Elasticsearch, answers filtered and ranked queries through `GET /api/search` and caches results in Redis. A Next.js search page and posting page sit on top of that API. On the Firebase emulators a signed-in user can save postings and searches and switch on an alerts plan through a checkout against stripe-mock. Firebase runs only in the local emulator. No real Firebase project is used, and nothing leaves the laptop. The first emulator start downloads the emulator file once.
@@ -47,7 +49,7 @@ The static demo is a reduced mode. It searches a prebuilt file of 2500 synthetic
 3. Run `npm run serve:static`.
 4. Open http://127.0.0.1:3200/postings-search/ and type `dbt`.
 
-`STATIC_PORT` changes the port and `STATIC_BASE_PATH` changes the base path (default `/postings-search`, which is also what the build uses). GitHub Pages is not turned on for this repository, so there is no public demo address yet. `npm run e2e:static` builds the site, serves it and runs the browser tests at 1280 and 390 pixels: counts checked against a plain scan of the file, remote chips, sort and paging with focus on the status line, reload and the back button, markup in a title shown as text, an error with Try again when the file is missing, axe, no horizontal scroll, Tab through every control with the 3 pixel focus ring, and the not found page. The tests serve the site on port 3201 (`E2E_STATIC_PORT` changes it).
+`STATIC_PORT` changes the port and `STATIC_BASE_PATH` changes the base path (default `/postings-search`, which is also what the build uses). The public demo is at https://mehmetsean.github.io/postings-search/. `.github/workflows/pages.yml` builds it and deploys it to GitHub Pages on every push to main. `npm run e2e:static` builds the site, serves it and runs the browser tests at 1280 and 390 pixels: counts checked against a plain scan of the file, remote chips, sort and paging with focus on the status line, reload and the back button, markup in a title shown as text, an error with Try again when the file is missing, axe, no horizontal scroll, Tab through every control with the 3 pixel focus ring, and the not found page. The tests serve the site on port 3201 (`E2E_STATIC_PORT` changes it).
 
 ![The same search on a 390 pixel wide screen, with the filters behind a button](docs/screenshots/static-demo-phone.png)
 

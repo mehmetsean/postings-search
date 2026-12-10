@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.0
 
 - Scaffold: Next.js app, posting schema and loader, fixture of 24 synthetic postings, tests, CI workflow.
 - Search API: GET /api/search with filters, facets, highlights, paging, Redis cache and rate limit; index mapping and load script; NDJSON fixture and loader; integration tests against Elasticsearch and Redis.
@@ -11,3 +11,4 @@
 - Benchmark: `npm run bench` loads 100,000 generated records into a throwaway index, runs 20 fixed queries through the route logic with and without the cache, times a linear scan and compares hit counts. One saved run is in `docs/bench/`.
 - Fixes: a webhook body that is too large answers 413 at once even if the stream never finishes its cancel. `npm run send-event` prints one plain line for a bad address or a refused connection and exits 1, and exits 1 when the answer is `ignored`. The Search button no longer wraps.
 - Resume matching: a Match my resume page in the static build that parses pasted text in the browser (skills, years, level), ranks the demo postings with a plain score and shows the reasons as text. `npm run match-eval` measures hit at 1, 5 and 10 on 500 synthetic resumes with ties sharing credit, against two skills-only baselines and random order. One run is saved in `docs/eval/match.txt` and a rerun overwrites it. The static build now uses a trailing slash on its paths.
+- A workflow that deploys the static demo to GitHub Pages.
